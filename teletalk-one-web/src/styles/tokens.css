@@ -171,6 +171,9 @@ html[lang='en'] {
  */
 
 :root[data-theme='dark'] {
+  /* Scrollbars, date pickers and select lists follow this. */
+  color-scheme: dark;
+
   --paper: #131a17;
   --paper-glow: radial-gradient(900px 520px at 10% -8%, rgba(124, 199, 160, 0.05), transparent 62%);
   --surface: #1b2420;
