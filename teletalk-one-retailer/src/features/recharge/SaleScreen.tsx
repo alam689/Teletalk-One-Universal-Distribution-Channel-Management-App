@@ -26,6 +26,8 @@ import { useSession } from '../auth/AuthProvider'
 import { listProducts, queueRecharge } from '../activation/activationApi'
 import { msisdnError } from '../activation/esafValidation'
 import { MAX_RECHARGE, MIN_RECHARGE } from '../activation/esafValidation'
+import { DemoData } from '../demo/DemoData'
+import { saleDemo } from '../demo/demoValues'
 import { findSaleSpec } from './saleSpec'
 
 /**
@@ -140,6 +142,15 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
         {t(`sale.intro.${spec.id}`)}
       </Text>
 
+      <DemoData
+        options={saleDemo(spec)}
+        onPick={(demo) => {
+          setMsisdn(demo.msisdn)
+          setAmount(demo.amount)
+          setProductCode(demo.productCode)
+        }}
+      />
+
       <Card>
         {spec.requiresMsisdn ? (
           <Field
@@ -221,7 +232,7 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
                       borderColor: on ? colors.brand : colors.ruleControl,
                     }}
                   >
-                    <Text variant="small" weight="700" tone={on ? 'onBrand' : 'ink'}>
+                    <Text variant="small" weight="700" tone={on ? 'brandInk' : 'ink'}>
                       {formatQuantity(denomination, lang)}
                     </Text>
                   </Pressable>

@@ -94,7 +94,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 backgroundColor: colors.danger,
               }}
             >
-              <Text variant="caption" weight="700" tone="onBrand">
+              <Text variant="caption" weight="700" style={{ color: colors.surface }}>
                 {pending}
               </Text>
             </View>
@@ -152,7 +152,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               borderColor: colors.surface,
             }}
           >
-            <Icon name="bolt" size={28} color={colors.onBrand} />
+            <Icon name="bolt" size={28} color={colors.brandInk} />
           </View>
           <Text variant="caption" weight="600" tone="brand" numberOfLines={1}>
             {t('item.recharge')}

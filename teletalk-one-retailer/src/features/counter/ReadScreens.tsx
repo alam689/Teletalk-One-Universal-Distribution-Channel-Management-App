@@ -17,6 +17,8 @@ import {
   Text,
 } from '../../components/ui'
 import { useTheme } from '../../theme/ThemeProvider'
+import { DemoData } from '../demo/DemoData'
+import { SEARCH_DEMO } from '../demo/demoValues'
 import {
   formatDate,
   formatMoney,
@@ -177,7 +179,7 @@ export function TransactionsScreen() {
               borderColor: filter === id ? colors.brand : colors.ruleControl,
             }}
           >
-            <Text variant="small" weight="600" tone={filter === id ? 'onBrand' : 'ink'}>
+            <Text variant="small" weight="600" tone={filter === id ? 'brandInk' : 'ink'}>
               {labelFor[id]}
             </Text>
           </Pressable>
@@ -260,7 +262,7 @@ function PeriodPicker({ value, onChange }: { value: Period; onChange: (p: Period
             borderColor: value === id ? colors.brand : colors.ruleControl,
           }}
         >
-          <Text variant="small" weight="600" tone={value === id ? 'onBrand' : 'ink'}>
+          <Text variant="small" weight="600" tone={value === id ? 'brandInk' : 'ink'}>
             {t(`period.${id}`)}
           </Text>
         </Pressable>
@@ -816,6 +818,7 @@ export function CustomerSearchScreen() {
       <Text variant="small" tone="muted">
         {t('search.lede')}
       </Text>
+      <DemoData options={SEARCH_DEMO} onPick={setQuery} />
       <Field
         label={t('search.label')}
         help={t('search.help')}

@@ -24,7 +24,14 @@ export function useWizard<TData extends object>(config: WizardConfig<TData>): Wi
   // Read the draft exactly once per mount, before the first paint, so the form
   // never flashes empty and then fills in.
   const restored = useRef<{ stepId: string; data: TData } | null | undefined>(undefined)
-  if (restored.current === undefined) restored.current = readDraft<TData>(id, version)
+  if (restored.current === undefined) {
+    const draft = readDraft<TData>(id, version)
+    // A receipt is not unfinished work. Older versions stored one, so a draft
+    // parked on a terminal step is thrown away rather than reopened.
+    const finished = allSteps.some((s) => s.terminal && s.id === draft?.stepId)
+    if (finished) clearDraft(id)
+    restored.current = finished ? null : draft
+  }
   const resumed = restored.current !== null
 
   const [data, setData] = useState<TData>(() => ({
@@ -63,9 +70,15 @@ export function useWizard<TData extends object>(config: WizardConfig<TData>): Wi
   const persist = useCallback(
     (nextStepId: string, nextData: TData) => {
       if (!dirty.current) return
+      // Finished: the next visit is the next customer, and this one's NID has
+      // no further reason to be in storage. The queue holds the transaction.
+      if (allSteps.some((s) => s.terminal && s.id === nextStepId)) {
+        clearDraft(id)
+        return
+      }
       saveDraft(id, version, nextStepId, nextData, redact)
     },
-    [id, version, redact],
+    [id, version, redact, allSteps],
   )
 
   const update = useCallback(

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation } from '@react-navigation/native'
@@ -6,6 +6,9 @@ import { EmptyState, Field, Screen, SectionHead, Text } from '../../components/u
 import { Icon } from '../../components/Icon'
 import { useTheme } from '../../theme/ThemeProvider'
 import { useAuth } from '../auth/AuthProvider'
+import { PromoSlot } from './PromoBanner'
+import { ServiceArt } from './ServiceArt'
+import { usePromos } from './usePromos'
 import { menuFor, type Destination } from './menu'
 
 /**
@@ -38,6 +41,10 @@ export function ServicesScreen() {
       .filter((group) => group.items.length > 0)
   }, [groups, query, t])
 
+  const promos = usePromos()
+  // Somebody searching wants the match, not an advert between two of them.
+  const searching = query.trim() !== ''
+
   const count = filtered.reduce((n, group) => n + group.items.length, 0)
   const go = (to: Destination) => navigation.navigate(to.screen, to.id ? { id: to.id } : undefined)
 
@@ -62,51 +69,57 @@ export function ServicesScreen() {
         <EmptyState icon="search" title={t('home.noMatch', { query: query.trim() })} />
       ) : null}
 
-      {filtered.map((group) => (
-        <View key={group.id} style={{ gap: space.s3 }}>
-          <SectionHead title={t(`group.${group.id}`)} />
-          <View style={{ gap: space.s2 }}>
-            {group.items.map((item) => {
-              const tint = category(item.category)
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => go(item.to)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`item.${item.id}`)}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: space.s3,
-                    minHeight: 56,
-                    padding: space.s3,
-                    borderRadius: radius.base,
-                    backgroundColor: pressed ? colors.surface2 : colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.ruleSoft,
-                  })}
-                >
-                  <View
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 20,
+      {filtered.map((group, i) => (
+        <Fragment key={group.id}>
+          <View style={{ gap: space.s3 }}>
+            <SectionHead title={t(`group.${group.id}`)} />
+            <View style={{ gap: space.s2 }}>
+              {group.items.map((item) => {
+                const tint = category(item.category)
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => go(item.to)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`item.${item.id}`)}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: tint.well,
-                    }}
+                      gap: space.s3,
+                      minHeight: 56,
+                      padding: space.s2,
+                      paddingRight: space.s3,
+                      borderRadius: radius.base,
+                      backgroundColor: pressed ? colors.surface2 : colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.ruleSoft,
+                    })}
                   >
-                    <Icon name={item.icon} size={21} color={tint.ink} />
-                  </View>
-                  <Text variant="body" weight="600" style={{ flex: 1 }}>
-                    {t(`item.${item.id}`)}
-                  </Text>
-                  <Icon name="chevron" size={16} color={colors.muted} />
-                </Pressable>
-              )
-            })}
+                    <View
+                      style={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: 16,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: tint.well,
+                      }}
+                    >
+                      <ServiceArt id={item.id} size={48} />
+                    </View>
+                    <Text variant="body" weight="600" style={{ flex: 1 }}>
+                      {t(`item.${item.id}`)}
+                    </Text>
+                    <Icon name="chevron" size={16} color={colors.muted} />
+                  </Pressable>
+                )
+              })}
+            </View>
           </View>
-        </View>
+          {!searching && i < filtered.length - 1 ? (
+            <PromoSlot promos={promos} slot={i} onOpen={go} />
+          ) : null}
+        </Fragment>
       ))}
     </Screen>
   )

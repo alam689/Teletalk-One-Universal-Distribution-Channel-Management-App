@@ -26,8 +26,8 @@
       "expo-secure-store"
     ],
     "scheme": "teletalkone",
-    "primaryColor": "#0b7a4f",
-    "backgroundColor": "#f1f8f4",
+    "primaryColor": "#2a7053",
+    "backgroundColor": "#eef1ea",
     "extra": {
       "API_BASE_URL": "",
       "API_TIMEOUT_MS": "30000",

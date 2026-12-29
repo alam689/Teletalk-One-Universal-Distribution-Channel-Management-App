@@ -17,7 +17,7 @@ import { handleOpsMutation } from '../features/ops/opsMock'
  * Installed from `App.tsx` and from the test setup, before anything can flush.
  */
 
-const OPS_PATHS = ['/requisitions', '/complaints', '/wallet/', '/stock/movements']
+const OPS_PATHS = ['/requisitions', '/complaints', '/wallet/', '/stock/movements', '/stock/reconcile']
 
 function route(entry: OutboxEntry): Promise<unknown> {
   if (OPS_PATHS.some((path) => entry.path.startsWith(path))) return handleOpsMutation(entry)

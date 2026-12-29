@@ -26,6 +26,8 @@ import {
 import { useResource, type Resource } from '../../lib/useResource'
 import { listProducts } from '../activation/activationApi'
 import { useSession } from '../auth/AuthProvider'
+import { DemoData } from '../demo/DemoData'
+import { COMPLAINT_DEMO, REQUISITION_DEMO } from '../demo/demoValues'
 import * as api from './opsApi'
 
 /**
@@ -99,6 +101,14 @@ export function RequisitionScreen() {
           server, and telling a retailer "sent" would be the one lie this whole
           queue design exists to avoid. */}
       {sent ? <Banner tone="brand" icon="cloud" text={t('req.raised')} /> : null}
+
+      <DemoData
+        options={REQUISITION_DEMO}
+        onPick={(demo) => {
+          setQuantities(demo.quantities)
+          setNote(demo.note)
+        }}
+      />
 
       <Card>
         <SectionHead title={t('req.new')} />
@@ -241,6 +251,16 @@ export function ComplaintScreen() {
       </Text>
       {sent ? <Banner tone="brand" icon="cloud" text={t('complaint.raised')} /> : null}
 
+      <DemoData
+        options={COMPLAINT_DEMO}
+        onPick={(demo) => {
+          setCategory(demo.category)
+          setSubject(demo.subject)
+          setDetail(demo.detail)
+          setMsisdn(demo.msisdn)
+        }}
+      />
+
       <Card>
         <Text variant="small" weight="600">
           {t('complaint.category')}
@@ -267,7 +287,7 @@ export function ComplaintScreen() {
               <Text
                 variant="small"
                 weight="600"
-                tone={category === option.code ? 'onBrand' : 'ink'}
+                tone={category === option.code ? 'brandInk' : 'ink'}
               >
                 {option.label[lang]}
               </Text>

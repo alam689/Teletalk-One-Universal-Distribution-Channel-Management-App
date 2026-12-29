@@ -23,6 +23,8 @@ import {
 import { useResource } from '../../lib/useResource'
 import { errorKey } from '../../lib/http'
 import { useSession } from '../auth/AuthProvider'
+import { DemoData } from '../demo/DemoData'
+import { flowDemo } from '../demo/demoValues'
 import { useWizard } from '../wizard/useWizard'
 import type { FieldErrors, StepContext, WizardStep } from '../wizard/types'
 import * as api from './activationApi'
@@ -151,6 +153,8 @@ export function FlowScreen({ route }: { route?: { params?: { id?: string } } }) 
       ) : null}
       {commitError ? <Banner tone="danger" icon="alert" text={t(commitError)} /> : null}
 
+      <DemoData options={flowDemo(spec.kind, step.id as StepKind)} onPick={context.update} />
+
       <Card>{step.render(context)}</Card>
 
       {/* Actions last and in a fixed order. A retailer working by muscle memory
@@ -206,7 +210,13 @@ function buildStep(
       return {
         id: 'number',
         labelKey: 'flow.step.number',
-        validate: (data) => validateExistingNumber(data, { teletalkOnly: spec.teletalkOnly }),
+        validate: (data) =>
+          validateExistingNumber(data, {
+            teletalkOnly: spec.teletalkOnly,
+            requireProduct: spec.kind === 'planMigration',
+            requireReason: spec.kind === 'replacement',
+            requireDonor: spec.kind === 'portIn',
+          }),
         render: (ctx) => <NumberStep ctx={ctx} spec={spec} catalogue={catalogue} />,
       }
     case 'identity':
@@ -291,7 +301,7 @@ function buildStep(
 type Ctx = StepContext<FlowData>
 
 /** A row of chips. Six options fit; a native picker would hide the form. */
-function Chooser({
+export function Chooser({
   label,
   options,
   value,
@@ -329,7 +339,7 @@ function Chooser({
                 borderColor: on ? colors.brand : colors.ruleControl,
               }}
             >
-              <Text variant="small" weight="600" tone={on ? 'onBrand' : 'ink'}>
+              <Text variant="small" weight="600" tone={on ? 'brandInk' : 'ink'}>
                 {option.label}
               </Text>
             </Pressable>

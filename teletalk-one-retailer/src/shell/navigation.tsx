@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { View } from 'react-native'
+import { Platform, Text as RNText, useWindowDimensions, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { NavigationContainer, type Theme as NavTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
@@ -15,6 +15,7 @@ import { ServicesScreen } from '../features/home/ServicesScreen'
 import { ProfileScreen } from '../features/profile/ProfileScreen'
 import { OutboxScreen } from '../features/outbox/OutboxScreen'
 import { FlowScreen } from '../features/activation/FlowScreen'
+import { ChoiceNumberScreen, MnpStatusScreen } from '../features/activation/NumberScreens'
 import { SaleScreen } from '../features/recharge/SaleScreen'
 import {
   CampaignsScreen,
@@ -30,6 +31,7 @@ import {
   TransactionsScreen,
 } from '../features/counter/ReadScreens'
 import { ComplaintScreen, RequisitionScreen, WalletScreen } from '../features/ops/OpsScreens'
+import { StockReconcileScreen, StockReturnScreen } from '../features/ops/StockOpsScreens'
 import { TabBar } from './TabBar'
 
 /**
@@ -65,6 +67,37 @@ function HeaderControls() {
         onPress={toggle}
       />
     </View>
+  )
+}
+
+/**
+ * The pushed screens' title, on the web build only.
+ *
+ * React Navigation's web header leaves room for one button on the right and we
+ * have two, so a long Bangla title ran underneath them on a narrow phone. This
+ * reserves the real width and wraps to a second line. The native toolbars
+ * measure their own buttons and are left alone.
+ */
+function WebHeaderTitle({ children }: { children: string }) {
+  const { colors, space, tapMin } = useTheme()
+  const { width } = useWindowDimensions()
+  // The back button and its margins, then the two controls and the gap.
+  const room = width - 56 - (tapMin * 2 + space.s1) - space.s2
+  return (
+    <RNText
+      role="heading"
+      aria-level="1"
+      numberOfLines={2}
+      style={{
+        maxWidth: room,
+        color: colors.ink,
+        fontSize: width < 360 ? 16 : 18,
+        lineHeight: 24,
+        fontWeight: '600',
+      }}
+    >
+      {children}
+    </RNText>
   )
 }
 
@@ -126,6 +159,10 @@ const PUSHED: { name: string; component: React.ComponentType<any>; titleKey: str
     component: CustomerSearchScreen,
     titleKey: 'item.customerSearch',
   },
+  { name: 'ChoiceNumber', component: ChoiceNumberScreen, titleKey: 'item.choiceNumber' },
+  { name: 'MnpStatus', component: MnpStatusScreen, titleKey: 'item.mnpStatus' },
+  { name: 'StockReturn', component: StockReturnScreen, titleKey: 'item.stockReturn' },
+  { name: 'StockReconcile', component: StockReconcileScreen, titleKey: 'item.stockReconcile' },
   { name: 'Requisition', component: RequisitionScreen, titleKey: 'item.requisition' },
   { name: 'Complaint', component: ComplaintScreen, titleKey: 'item.complaintCreate' },
   { name: 'Wallet', component: WalletScreen, titleKey: 'item.wallet' },
@@ -171,6 +208,9 @@ export function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.ink,
+          ...(Platform.OS === 'web'
+            ? { headerTitle: (props) => <WebHeaderTitle>{props.children}</WebHeaderTitle> }
+            : null),
           headerRight: () => <HeaderControls />,
         }}
       >
