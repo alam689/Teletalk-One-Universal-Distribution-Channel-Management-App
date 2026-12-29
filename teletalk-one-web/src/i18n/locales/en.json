@@ -104,6 +104,24 @@
     "resultCount_one": "{{count, qty}} service found",
     "resultCount_other": "{{count, qty}} services found"
   },
+  "promo": {
+    "offer": "Offer",
+    "campaign": "Campaign",
+    "house": "Teletalk service",
+    "cta": "See details",
+    "simActivateTitle": "New customer, new connection",
+    "simActivateBody": "Every step from SIM to biometric, in one place.",
+    "mnpPortInTitle": "Same number, Teletalk network",
+    "mnpPortInBody": "Bring customers over from other operators without changing their number.",
+    "commissionTitle": "Your earnings at a glance",
+    "commissionBody": "See how much commission you have built up.",
+    "salesReportTitle": "Your sales, always to hand",
+    "salesReportBody": "Daily sales and totals side by side.",
+    "supportTitle": "Need a hand?",
+    "supportBody": "Who to contact and what they will ask for.",
+    "notificationsTitle": "Never miss an update",
+    "notificationsBody": "See the latest messages and alerts for your ID."
+  },
   "group": {
     "sim": "SIM & customer",
     "mnp": "MNP",

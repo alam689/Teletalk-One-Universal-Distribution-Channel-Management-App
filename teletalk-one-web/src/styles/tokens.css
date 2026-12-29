@@ -5,6 +5,9 @@
    mint-tinted grounds, white cards floating on diffuse shadows rather
    than hairline borders, generous radii, circular pale-mint icon wells.
 
+   Eye comfort comes first: this screen is open all day on a shop counter. No
+   pure white, no near-black, no large saturated area, and shallow shadows.
+
    Contrast discipline is what keeps a soft palette from going illegible:
      --brand-bright   vivid Teletalk green. 3.0:1 on white → NON-TEXT ONLY
                       (icon fills, rules, gradient stops, focus glow)
@@ -16,32 +19,31 @@
 
 :root {
   /* grounds & ink */
-  --paper: #f2f6f3;
-  --paper-glow: radial-gradient(1100px 560px at 12% -10%, rgba(0, 150, 70, 0.09), transparent 62%),
-    radial-gradient(820px 460px at 98% 0%, rgba(214, 170, 60, 0.06), transparent 60%);
-  --surface: #ffffff;
-  --surface-2: #eef6f1;
-  --surface-3: #e6f2eb;
-  --ink: #0f1f18;
-  --ink-soft: #3b534a;
-  --muted: #5f7269;
-  --rule: #e2eee8;
-  --rule-soft: #edf5f1;
+  --paper: #eef1ea;
+  --paper-glow: radial-gradient(1100px 560px at 12% -10%, rgba(120, 165, 135, 0.1), transparent 62%);
+  --surface: #fafbf7;
+  --surface-2: #f1f5ee;
+  --surface-3: #e6ece3;
+  --ink: #26352e;
+  --ink-soft: #45584f;
+  --muted: #586a61;
+  --rule: #dde5db;
+  --rule-soft: #e6ece3;
   /* The edge of a control, not a decorative divider. `--rule` is 1.19:1 on
      white — invisible to a low-vision retailer trying to find the input on a
      bright counter. WCAG 1.4.11 wants 3:1 for a boundary you need in order to
      identify a control, and this is that boundary. */
-  --rule-control: #7d968b;
+  --rule-control: #74897e;
 
   /* brand */
-  --brand: #0b7a4f;
-  --brand-bright: #00b84d;
-  --brand-deep: #05442d;
-  --brand-hover: #096540;
+  --brand: #2a7053;
+  --brand-bright: #4fae7c;
+  --brand-deep: #1c4a37;
+  --brand-hover: #225d45;
   --brand-ink: #ffffff;
-  --brand-wash: #e4f4ea;
-  --brand-panel: #0c5c3a;
-  --on-brand: #ffffff;
+  --brand-wash: #e3eee4;
+  --brand-panel: #2a6b50;
+  --on-brand: #f8faf6;
   --on-brand-soft: rgba(255, 255, 255, 0.93);
 
   /* The MyTeletalk campaign ground: deep forest green lit from the upper
@@ -50,19 +52,33 @@
      --hero is the LIGHTEST point of the stack and is what the contrast gate
      measures white text against; every layer of --hero-bg only darkens it
      or sits away from the text column. */
-  --hero: #11683f;
-  --hero-bg: radial-gradient(70% 140% at 92% -20%, rgba(76, 200, 110, 0.32), transparent 58%),
-    linear-gradient(112deg, transparent 63%, rgba(255, 255, 255, 0.07) 63.2%, transparent 64.6%),
-    linear-gradient(112deg, transparent 70%, rgba(255, 255, 255, 0.05) 70.2%, transparent 71.4%),
-    linear-gradient(135deg, #062f1e 0%, #0a4a2f 48%, #11683f 100%);
+  --hero: #2f7355;
+  --hero-bg: linear-gradient(120deg, #255c45 0%, #2f7355 100%);
   --hero-rule: rgba(255, 255, 255, 0.14);
   --hero-glass: rgba(255, 255, 255, 0.1);
   --hero-glass-strong: rgba(255, 255, 255, 0.18);
-  --brand-grad: linear-gradient(135deg, #0e8a57 0%, #0b7a4f 55%, #086240 100%);
+  --brand-grad: linear-gradient(135deg, #2a7053 0%, #266449 100%);
 
   /* Teletalk campaign gold — a rule or a bullet on green, never text */
-  --accent-yellow: #ffd34d;
-  --gold: #e9b93a;
+  --accent-yellow: #f0d48a;
+  --gold: #d6bb74;
+
+  /* Advertisement banners: pastel grounds, not campaign colours. There is one
+     in every gap on the page, and nine saturated plates tire the eye. */
+  --promo-forest: #d3e5d6;
+  --promo-forest-soft: #e5efe2;
+  --promo-forest-accent: #246047;
+  --promo-night: #d5e1ee;
+  --promo-night-soft: #e6edf4;
+  --promo-night-accent: #34577f;
+  --promo-plum: #ecdbe4;
+  --promo-plum-soft: #f4e9ee;
+  --promo-plum-accent: #7b4162;
+  --promo-ember: #f0e1cd;
+  --promo-ember-soft: #f7eee1;
+  --promo-ember-accent: #7c5021;
+  --promo-ink: #2a3832;
+  --promo-cta-ink: #fafbf7;
 
   /* Category palette. 62 identical green wells are unscannable — a retailer
      hunting for "commission" should be able to aim at a colour first and read
@@ -90,15 +106,15 @@
   --cat-channel-ink: #3a545f;
 
   /* semantic */
-  --danger: #9b3521;
-  --danger-wash: #fbe6e0;
-  --warn: #8f5600;
-  --warn-wash: #fbeed6;
-  --ok: #0b7a4f;
-  --ok-wash: #e0f2e7;
+  --danger: #94402f;
+  --danger-wash: #f6e6e0;
+  --warn: #825414;
+  --warn-wash: #f5ebd8;
+  --ok: #2a7053;
+  --ok-wash: #e1eee3;
 
-  --focus: #0b7a4f;
-  --focus-glow: rgba(0, 184, 77, 0.22);
+  --focus: #2a7053;
+  --focus-glow: rgba(79, 174, 124, 0.2);
 
   /* type */
   --font-ui: 'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', 'Segoe UI',
@@ -132,10 +148,10 @@
   --radius-pill: 999px;
 
   /* Green-tinted shadows: a neutral grey shadow reads dirty over mint. */
-  --shadow-sm: 0 1px 2px rgba(6, 40, 26, 0.05), 0 6px 16px -8px rgba(6, 40, 26, 0.1);
-  --shadow: 0 1px 3px rgba(6, 40, 26, 0.05), 0 18px 40px -20px rgba(6, 40, 26, 0.24);
-  --shadow-lg: 0 4px 10px rgba(6, 40, 26, 0.06), 0 34px 70px -30px rgba(6, 40, 26, 0.38);
-  --shadow-hero: 0 2px 6px rgba(6, 40, 26, 0.12), 0 30px 60px -28px rgba(6, 47, 30, 0.6);
+  --shadow-sm: 0 1px 2px rgba(38, 53, 46, 0.04), 0 4px 12px -8px rgba(38, 53, 46, 0.08);
+  --shadow: 0 1px 3px rgba(38, 53, 46, 0.04), 0 12px 28px -20px rgba(38, 53, 46, 0.16);
+  --shadow-lg: 0 3px 8px rgba(38, 53, 46, 0.05), 0 22px 44px -28px rgba(38, 53, 46, 0.24);
+  --shadow-hero: 0 1px 4px rgba(38, 53, 46, 0.08), 0 16px 32px -24px rgba(38, 53, 46, 0.3);
 
   --tap-min: 44px;
 }
@@ -155,41 +171,52 @@ html[lang='en'] {
  */
 
 :root[data-theme='dark'] {
-  --paper: #071310;
-  --paper-glow: radial-gradient(900px 520px at 10% -8%, rgba(0, 184, 77, 0.1), transparent 62%),
-    radial-gradient(760px 420px at 96% 2%, rgba(0, 150, 136, 0.07), transparent 58%);
-  --surface: #0e1d17;
-  --surface-2: #142720;
-  --surface-3: #1a3128;
-  --ink: #e6efe9;
-  --ink-soft: #c3d2cb;
-  --muted: #8ba299;
-  --rule: #21362d;
-  --rule-soft: #182a22;
-  --rule-control: #5c7f71;
+  --paper: #131a17;
+  --paper-glow: radial-gradient(900px 520px at 10% -8%, rgba(124, 199, 160, 0.05), transparent 62%);
+  --surface: #1b2420;
+  --surface-2: #222d28;
+  --surface-3: #2a3731;
+  --ink: #d3dcd6;
+  --ink-soft: #b7c4bc;
+  --muted: #94a69d;
+  --rule: #2d3b35;
+  --rule-soft: #26322d;
+  --rule-control: #698879;
 
-  --brand: #3fd183;
-  --brand-bright: #4fe096;
-  --brand-deep: #04241a;
-  --brand-hover: #56dd94;
+  --brand: #7cc7a0;
+  --brand-bright: #86cfa9;
+  --brand-deep: #14241d;
+  --brand-hover: #8fd3b0;
   --brand-ink: #04241a;
-  --brand-wash: #133527;
-  --brand-panel: #075437;
-  --on-brand: #ffffff;
+  --brand-wash: #20382d;
+  --brand-panel: #23513e;
+  --on-brand: #f1f5f0;
   --on-brand-soft: rgba(255, 255, 255, 0.93);
 
-  --hero: #0d5535;
-  --hero-bg: radial-gradient(70% 140% at 92% -20%, rgba(76, 200, 110, 0.22), transparent 58%),
-    linear-gradient(112deg, transparent 63%, rgba(255, 255, 255, 0.06) 63.2%, transparent 64.6%),
-    linear-gradient(112deg, transparent 70%, rgba(255, 255, 255, 0.04) 70.2%, transparent 71.4%),
-    linear-gradient(135deg, #04201a 0%, #073b27 48%, #0d5535 100%);
+  --hero: #234f3c;
+  --hero-bg: linear-gradient(120deg, #1b3b2e 0%, #234f3c 100%);
   --hero-rule: rgba(255, 255, 255, 0.12);
   --hero-glass: rgba(255, 255, 255, 0.08);
   --hero-glass-strong: rgba(255, 255, 255, 0.15);
-  --brand-grad: linear-gradient(135deg, #56dd94 0%, #3fd183 100%);
+  --brand-grad: linear-gradient(135deg, #86cfa9 0%, #7cc7a0 100%);
 
-  --accent-yellow: #ffd34d;
-  --gold: #e9b93a;
+  --accent-yellow: #e6cd8c;
+  --gold: #cdb474;
+
+  --promo-forest: #243a30;
+  --promo-forest-soft: #1c2b24;
+  --promo-forest-accent: #93cdb0;
+  --promo-night: #253446;
+  --promo-night-soft: #1b2632;
+  --promo-night-accent: #a3c1e0;
+  --promo-plum: #3b2b37;
+  --promo-plum-soft: #2c2029;
+  --promo-plum-accent: #dcb0c8;
+  --promo-ember: #3b3022;
+  --promo-ember-soft: #2b241a;
+  --promo-ember-accent: #dfbd94;
+  --promo-ink: #d9e1db;
+  --promo-cta-ink: #17211c;
 
   --cat-sim-well: #12332a;
   --cat-sim-ink: #4ecf94;
@@ -212,15 +239,15 @@ html[lang='en'] {
   --cat-channel-well: #1e2a2f;
   --cat-channel-ink: #a3bcc7;
 
-  --danger: #f0907a;
-  --danger-wash: #35190f;
-  --warn: #e0aa5e;
-  --warn-wash: #33260f;
-  --ok: #3fd183;
-  --ok-wash: #10301f;
+  --danger: #e5a190;
+  --danger-wash: #382620;
+  --warn: #d9b27a;
+  --warn-wash: #352c1d;
+  --ok: #7cc7a0;
+  --ok-wash: #20362b;
 
-  --focus: #4fe096;
-  --focus-glow: rgba(79, 224, 150, 0.24);
+  --focus: #86cfa9;
+  --focus-glow: rgba(134, 207, 169, 0.2);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 36px -18px rgba(0, 0, 0, 0.85);

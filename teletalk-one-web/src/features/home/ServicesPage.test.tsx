@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '../../test/renderApp'
 import ServicesPage from './ServicesPage'
 import i18n, { applyLang } from '../../i18n'
@@ -63,5 +63,55 @@ describe('ServicesPage — unauthorized services are absent, not disabled', () =
     for (const item of ALL_ITEMS) {
       expect(screen.getByText(i18n.t(`item.${item.id}`)), item.id).toBeInTheDocument()
     }
+  })
+
+  it('has artwork for every service', async () => {
+    await renderAs('30100001')
+    for (const item of ALL_ITEMS) {
+      const tile = screen.getByText(i18n.t(`item.${item.id}`)).closest('button')
+      // The ground shadow is always drawn; the object is what may be missing.
+      expect(tile?.querySelector('.service-art > g')?.childElementCount, item.id).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('advert banners between categories', () => {
+  const banners = () => [...document.querySelectorAll<HTMLAnchorElement>('a.promo')]
+  const groupCount = () => document.querySelectorAll('.home__group').length
+
+  it('separates every pair of categories, never repeating next to itself', async () => {
+    await renderAs('30100001')
+    await waitFor(() => expect(banners()).toHaveLength(groupCount() - 1))
+    const text = banners().map((b) => b.textContent)
+    text.slice(1).forEach((value, i) => expect(value).not.toBe(text[i]))
+    for (const b of banners()) {
+      expect(b.previousElementSibling).toHaveClass('home__group')
+      expect(b.nextElementSibling).toHaveClass('home__group')
+    }
+  })
+
+  it.each(Object.entries(CAPABILITIES_BY_ROLE))(
+    'has two or more banners to rotate for %s',
+    (_role, capabilities) => {
+      // Support and notifications are the two house banners every role can open.
+      expect(capabilities).toEqual(
+        expect.arrayContaining(['support.contact', 'notification.view']),
+      )
+    },
+  )
+
+  it('shows no campaign or offer to a role that may not see them', async () => {
+    await renderAs('30070001') // F&A revenue assurance
+    await waitFor(() => expect(banners().length).toBeGreaterThan(0))
+    for (const b of banners()) {
+      expect(b.getAttribute('href')).not.toMatch(/offers|campaigns/)
+    }
+  })
+
+  it('gets out of the way of a search', async () => {
+    await renderAs('30100001')
+    await waitFor(() => expect(banners().length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'stock' } })
+    await waitFor(() => expect(banners()).toHaveLength(0))
   })
 })

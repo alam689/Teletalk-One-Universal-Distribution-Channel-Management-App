@@ -1,10 +1,13 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/Icon'
 import { formatMoney, formatQuantity, type Lang } from '../../i18n/format'
 import { useAuth, useSession } from '../auth/AuthProvider'
+import { ServiceArtDefs } from './ServiceArt'
 import { ServiceTile } from './ServiceTile'
+import { PromoSlot } from './PromoBanner'
+import { usePromos } from './usePromos'
 import { MENU, quickActionsFor } from './menu'
 import './home.css'
 
@@ -28,10 +31,13 @@ export default function HomePage() {
   )
   const preview = visibleGroups.slice(0, 3)
 
+  const promos = usePromos()
+
   const { balance, commissionToday, simStock, pendingApprovals } = session.stats
 
   return (
     <div className="home">
+      <ServiceArtDefs />
       <section className="home__stats" aria-label={t('home.summary')}>
         {balance !== undefined && (
           <article className="stat stat--primary">
@@ -85,19 +91,22 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {preview.map((group) => (
-          <section key={group.id} className="home__group">
-            <h3 className="home__group-title">{t(`group.${group.id}`)}</h3>
-            <div className="tiles">
-              {group.items.map((item) => (
-                <ServiceTile
-                  key={item.id}
-                  item={item}
-                  onOpen={() => navigate(`/services/${item.id}`)}
-                />
-              ))}
-            </div>
-          </section>
+        {preview.map((group, i) => (
+          <Fragment key={group.id}>
+            <section className="home__group">
+              <h3 className="home__group-title">{t(`group.${group.id}`)}</h3>
+              <div className="tiles">
+                {group.items.map((item) => (
+                  <ServiceTile
+                    key={item.id}
+                    item={item}
+                    onOpen={() => navigate(`/services/${item.id}`)}
+                  />
+                ))}
+              </div>
+            </section>
+            {i < preview.length - 1 && <PromoSlot promos={promos} slot={i} />}
+          </Fragment>
         ))}
       </section>
     </div>
