@@ -226,15 +226,21 @@ nothing here has been in a shop.
 
 ## The GitHub Pages build
 
-`.github/workflows/pages.yml` builds the web target and publishes it on every
-push that touches this app:
+The live site is the prebuilt `docs/` folder on `main`, holding this app and the
+portal (under `/portal/`). GitHub publishes it on every push to `main`:
 
 <https://alam689.github.io/Teletalk-One-Universal-Distribution-Channel-Management-App/>
 
-**One manual step, once:** in the repository's *Settings → Pages*, set
-**Source** to **GitHub Actions**. Until that is done the workflow builds
-successfully and the deploy step fails, which reads as a broken build and is
-not one.
+To update it, build both apps, then run from the repo root:
+
+```
+# portal:   VITE_BASE_PATH=/<repo>/portal/  npm run build
+# retailer: EXPO_PUBLIC_BASE_URL=/<repo>    npm run build:pages
+node scripts/compose-pages.mjs <repo> docs
+```
+
+`.github/workflows/pages.yml` publishes this app alone and is manual only:
+running it would take the portal offline.
 
 Three things that Pages needs and Expo does not produce, each handled in
 `scripts/pages.mjs` because each fails in a way that looks like a broken app

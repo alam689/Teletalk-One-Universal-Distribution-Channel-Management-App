@@ -9,13 +9,10 @@ name: Deploy retailer app to GitHub Pages
 # separate build, and publishing both from one workflow would mean one of them
 # breaking the other's deploy.
 
+# Manual only. The live site is now the prebuilt docs/ folder on main, which holds
+# this app AND the portal (see scripts/compose-pages.mjs). This workflow publishes
+# the retailer app alone, so running it on push would take the portal offline.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'teletalk-one-retailer/**'
-      - '.github/workflows/pages.yml'
-  # So a deploy can be re-run from the Actions tab without an empty commit.
   workflow_dispatch:
 
 permissions:
