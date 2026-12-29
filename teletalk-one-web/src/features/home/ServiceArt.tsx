@@ -786,6 +786,14 @@ const ART: Record<string, ReactNode> = {
       <Solid d={rr(44, 31, 13, 20, 5.5)} m="green" t={1.8} />
     </>
   ),
+  faq: (
+    <>
+      <Solid d={rr(10, 9, 42, 46, 7)} m="blue" t={3} />
+      <Flat d={rr(15, 14, 32, 36, 4)} m="white" />
+      <path d="M25.5 27a5.5 5.5 0 1 1 8.3 4.7c-1.9 1.1-2.8 2-2.8 4.3" fill="none" stroke="#2a5f9e" strokeWidth="4" strokeLinecap="round" />
+      <path d="M31 42.5h.02" fill="none" stroke="#2a5f9e" strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
 
   // Channel
   retailerManage: <Shop />,

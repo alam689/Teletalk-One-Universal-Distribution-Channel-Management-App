@@ -34,7 +34,7 @@ picker in development. POS `20060795` returns the inactive-account path.
 | `30070001` | F&A revenue assurance | Revenue assurance gate, settlement, outstanding |
 | `30080001` | Branch head | Oversight, approvals, reports — no counter operations |
 | `30090001` | CSIM | Central stock, requisition approval, choice numbers |
-| `30100001` | System administrator | Everything (62 services, 0 locked) |
+| `30100001` | System administrator | Everything (63 services, 0 locked) |
 
 The capability sets live in `features/auth/roles.ts` — that file is the org
 model in code. `roles.test.ts` pins the separation of duties from deck slides 6
@@ -55,7 +55,7 @@ who raises the deposit slip is never the one who verifies it.
 |---|---|
 | `/login` | Three-step sign-in: POS code → password → OTP, with device binding |
 | `/` | Home — balance, commission, stock, quick actions, catalogue preview |
-| `/services` | Full 62-service catalogue, grouped, searchable (`?q=` is in the URL) |
+| `/services` | Full 63-service catalogue, grouped, searchable (`?q=` is in the URL) |
 | `/services/simActivate` | **Activation** — SIM → NID → e-SAF → biometric → review → done, with the first recharge inline |
 | `/services/simReplace` | **Replacement** — same engine, no e-SAF |
 | `/services/mnpPortIn` | **MNP port in** — same engine, donor operator, non-Teletalk number |
@@ -170,7 +170,7 @@ under stroked detail, because line-only glyphs at 22px on a counter phone in
 daylight all collapse into the same grey scribble.
 
 Each of the ten groups has its own well/ink pair (`--cat-*`), which colours the
-stage the object stands on, so a 62-tile grid is scannable by hue before it is
+stage the object stands on, so a 63-tile grid is scannable by hue before it is
 read. Quick actions use the same object on a taller stage.
 
 ## Advert banners
@@ -245,7 +245,7 @@ sessionStorage.
 
 Real API integration (`openapi/teletalk-one.json` is the contract to freeze —
 nobody outside this repo has confirmed it yet), token refresh-before-expiry,
-and 33 of the 62 tiles. Real biometric capture cannot happen in a browser at
+and 33 of the 63 tiles. Real biometric capture cannot happen in a browser at
 all and belongs to the React Native app; the web client records the reference
 from an external BVS capture instead. Every tile that isn't built opens a
 surface naming its roadmap phase.

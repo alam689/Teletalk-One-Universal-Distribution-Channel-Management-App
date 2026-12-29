@@ -32,6 +32,7 @@ import {
 } from '../features/counter/ReadScreens'
 import { ComplaintScreen, RequisitionScreen, WalletScreen } from '../features/ops/OpsScreens'
 import { StockReconcileScreen, StockReturnScreen } from '../features/ops/StockOpsScreens'
+import { FaqScreen } from '../features/faq/FaqScreen'
 import { TabBar } from './TabBar'
 
 /**
@@ -154,6 +155,7 @@ const PUSHED: { name: string; component: React.ComponentType<any>; titleKey: str
     titleKey: 'item.notifications',
   },
   { name: 'Support', component: SupportScreen, titleKey: 'item.support' },
+  { name: 'Faq', component: FaqScreen, titleKey: 'item.faq' },
   {
     name: 'CustomerSearch',
     component: CustomerSearchScreen,

@@ -297,6 +297,13 @@ const GROUPS: MenuGroup[] = [
         category: 'service',
         to: { screen: 'Support' },
       },
+      {
+        id: 'faq',
+        capability: 'support.contact',
+        icon: 'help',
+        category: 'service',
+        to: { screen: 'Faq' },
+      },
     ],
   },
 ]

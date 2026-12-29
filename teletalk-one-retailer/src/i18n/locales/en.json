@@ -189,6 +189,7 @@
     "complaintTrack": "Complaint status",
     "notifications": "Notifications",
     "support": "Support",
+    "faq": "FAQ: what words mean",
     "retailerManage": "Manage retailers",
     "retailerOnboard": "New retailer",
     "userManage": "Manage users",
@@ -442,6 +443,14 @@
       "warn": "Attention",
       "action": "Action needed"
     }
+  },
+  "faq": {
+    "lede": "Short meanings of the words used in this app.",
+    "search": "Search a word",
+    "searchHint": "For example BVS or MNP",
+    "count_one": "{{count, qty}} word found",
+    "count_other": "{{count, qty}} words found",
+    "none": "No word found for \"{{query}}\"."
   },
   "support": {
     "lede": "Who to call when something is wrong, and what to have ready.",

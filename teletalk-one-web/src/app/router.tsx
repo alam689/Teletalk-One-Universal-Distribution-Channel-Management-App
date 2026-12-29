@@ -31,6 +31,7 @@ const SalesReportPage = lazy(() => import('../features/counter/SalesReportPage')
 const CustomerSearchPage = lazy(() => import('../features/counter/CustomerSearchPage'))
 const NotificationsPage = lazy(() => import('../features/counter/NotificationsPage'))
 const SupportPage = lazy(() => import('../features/counter/SupportPage'))
+const FaqPage = lazy(() => import('../features/faq/FaqPage'))
 const CommissionStatementPage = lazy(
   () => import('../features/counter/CommissionStatementPage'),
 )
@@ -70,6 +71,7 @@ const COUNTER_SCREENS: Record<string, JSX.Element> = {
   customerSearch: <CustomerSearchPage />,
   notifications: <NotificationsPage />,
   support: <SupportPage />,
+  faq: <FaqPage />,
   commissionStatement: <CommissionStatementPage />,
   outstanding: <OutstandingPage />,
   target: <TargetPage />,

@@ -185,6 +185,7 @@ const GROUPS: RawGroup[] = [
       { id: 'complaintTrack', capability: 'complaint.track', icon: 'clock', phase: 2 },
       { id: 'notifications', capability: 'notification.view', icon: 'bell', phase: 1 },
       { id: 'support', capability: 'support.contact', icon: 'help', phase: 1 },
+      { id: 'faq', capability: 'support.contact', icon: 'help', phase: 1 },
     ],
   },
   {

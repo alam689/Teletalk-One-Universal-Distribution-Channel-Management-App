@@ -54,7 +54,13 @@ const report = (title, rows) => {
   return rows.length
 }
 
+// The FAQ's words are data, not keys, and the portal holds the same file.
+const faq = (app) =>
+  readFileSync(resolve(here, app, 'src/features/faq/faqTerms.ts'), 'utf8').replace(/\r\n/g, '\n')
+const drifted = faq('..') === faq('../../teletalk-one-web') ? [] : ['src/features/faq/faqTerms.ts']
+
 const failures =
+  report('Differs from the portal copy', drifted) +
   report('Missing in en.json', missing) +
   report('Present in en.json but not in bn.json', extra) +
   report('Untranslated — still Bangla in en.json', untranslated) +
