@@ -35,6 +35,8 @@ export interface Palette {
   brandHover: string
   brandWash: string
   brandPanel: string
+  /** Text and icons on a `brand` fill. Flips with `brand`; `onBrand` does not. */
+  brandInk: string
   onBrand: string
   onBrandSoft: string
   accentYellow: string
@@ -69,65 +71,67 @@ export type CategoryName =
   | 'service'
 
 export const light: Palette = {
-  paper: '#f1f8f4',
-  surface: '#ffffff',
-  surface2: '#eef6f1',
-  surface3: '#e6f2eb',
-  ink: '#0f1f18',
-  inkSoft: '#3b534a',
-  muted: '#5f7269',
-  rule: '#e2eee8',
-  ruleSoft: '#edf5f1',
-  ruleControl: '#7d968b',
+  paper: '#eef1ea',
+  surface: '#fafbf7',
+  surface2: '#f1f5ee',
+  surface3: '#e6ece3',
+  ink: '#26352e',
+  inkSoft: '#45584f',
+  muted: '#586a61',
+  rule: '#dde5db',
+  ruleSoft: '#e6ece3',
+  ruleControl: '#74897e',
 
-  brand: '#0b7a4f',
-  brandBright: '#00b84d',
-  brandDeep: '#05442d',
-  brandHover: '#096540',
-  brandWash: '#e4f4ea',
-  brandPanel: '#0b7a4f',
-  onBrand: '#ffffff',
+  brand: '#2a7053',
+  brandBright: '#4fae7c',
+  brandDeep: '#1c4a37',
+  brandHover: '#225d45',
+  brandWash: '#e3eee4',
+  brandPanel: '#2a6b50',
+  brandInk: '#f8faf6',
+  onBrand: '#f8faf6',
   onBrandSoft: 'rgba(255, 255, 255, 0.93)',
-  accentYellow: '#ffd34d',
+  accentYellow: '#f0d48a',
 
-  danger: '#9b3521',
-  dangerWash: '#fbe6e0',
-  warn: '#8f5600',
-  warnWash: '#fbeed6',
-  ok: '#0b7a4f',
-  okWash: '#e0f2e7',
-  focus: '#0b7a4f',
+  danger: '#94402f',
+  dangerWash: '#f6e6e0',
+  warn: '#825414',
+  warnWash: '#f5ebd8',
+  ok: '#2a7053',
+  okWash: '#e1eee3',
+  focus: '#2a7053',
 }
 
 export const dark: Palette = {
-  paper: '#071310',
-  surface: '#0e1d17',
-  surface2: '#142720',
-  surface3: '#1a3128',
-  ink: '#e6efe9',
-  inkSoft: '#c3d2cb',
-  muted: '#8ba299',
-  rule: '#21362d',
-  ruleSoft: '#182a22',
-  ruleControl: '#5c7f71',
+  paper: '#131a17',
+  surface: '#1b2420',
+  surface2: '#222d28',
+  surface3: '#2a3731',
+  ink: '#d3dcd6',
+  inkSoft: '#b7c4bc',
+  muted: '#94a69d',
+  rule: '#2d3b35',
+  ruleSoft: '#26322d',
+  ruleControl: '#698879',
 
-  brand: '#3fd183',
-  brandBright: '#4fe096',
-  brandDeep: '#04241a',
-  brandHover: '#56dd94',
-  brandWash: '#133527',
-  brandPanel: '#075437',
-  onBrand: '#ffffff',
+  brand: '#7cc7a0',
+  brandBright: '#86cfa9',
+  brandDeep: '#14241d',
+  brandHover: '#8fd3b0',
+  brandWash: '#20382d',
+  brandPanel: '#23513e',
+  brandInk: '#04241a',
+  onBrand: '#f1f5f0',
   onBrandSoft: 'rgba(255, 255, 255, 0.93)',
-  accentYellow: '#ffd34d',
+  accentYellow: '#e6cd8c',
 
-  danger: '#f0907a',
-  dangerWash: '#35190f',
-  warn: '#e0aa5e',
-  warnWash: '#33260f',
-  ok: '#3fd183',
-  okWash: '#10301f',
-  focus: '#4fe096',
+  danger: '#e5a190',
+  dangerWash: '#382620',
+  warn: '#d9b27a',
+  warnWash: '#352c1d',
+  ok: '#7cc7a0',
+  okWash: '#20362b',
+  focus: '#86cfa9',
 }
 
 export const categories: Record<'light' | 'dark', Record<CategoryName, CategoryColour>> = {
@@ -150,6 +154,37 @@ export const categories: Record<'light' | 'dark', Record<CategoryName, CategoryC
     report: { well: '#1e2040', ink: '#9aa2ee' },
     campaign: { well: '#351623', ink: '#ec8fb0' },
     service: { well: '#0f2b36', ink: '#63bcd9' },
+  },
+}
+
+export type PromoTone = 'forest' | 'night' | 'plum' | 'ember'
+
+export type PromoPalette = Record<PromoTone, { soft: string; base: string; accent: string }> & {
+  ink: string
+  ctaInk: string
+}
+
+/**
+ * Advertisement banners, the portal's `--promo-*` values: pastel grounds, not
+ * campaign colours, because there is one in every gap on the page and a run of
+ * saturated plates tires the eye.
+ */
+export const promos: Record<'light' | 'dark', PromoPalette> = {
+  light: {
+    forest: { soft: '#e5efe2', base: '#d3e5d6', accent: '#246047' },
+    night: { soft: '#e6edf4', base: '#d5e1ee', accent: '#34577f' },
+    plum: { soft: '#f4e9ee', base: '#ecdbe4', accent: '#7b4162' },
+    ember: { soft: '#f7eee1', base: '#f0e1cd', accent: '#7c5021' },
+    ink: '#2a3832',
+    ctaInk: '#fafbf7',
+  },
+  dark: {
+    forest: { soft: '#1c2b24', base: '#243a30', accent: '#93cdb0' },
+    night: { soft: '#1b2632', base: '#253446', accent: '#a3c1e0' },
+    plum: { soft: '#2c2029', base: '#3b2b37', accent: '#dcb0c8' },
+    ember: { soft: '#2b241a', base: '#3b3022', accent: '#dfbd94' },
+    ink: '#d9e1db',
+    ctaInk: '#17211c',
   },
 }
 

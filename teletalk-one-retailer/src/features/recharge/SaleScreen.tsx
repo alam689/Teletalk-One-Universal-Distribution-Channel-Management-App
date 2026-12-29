@@ -26,6 +26,8 @@ import { useSession } from '../auth/AuthProvider'
 import { listProducts, queueRecharge } from '../activation/activationApi'
 import { msisdnError } from '../activation/esafValidation'
 import { MAX_RECHARGE, MIN_RECHARGE } from '../activation/esafValidation'
+import { DemoData } from '../demo/DemoData'
+import { saleDemo } from '../demo/demoValues'
 import { findSaleSpec } from './saleSpec'
 
 /**
@@ -37,7 +39,11 @@ import { findSaleSpec } from './saleSpec'
  * wizard: a two-field form behind three taps would be slower than the till it
  * replaces.
  */
-export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) {
+export function SaleScreen({
+  route,
+}: {
+  route?: { params?: { id?: string; msisdn?: string; amount?: string } }
+}) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Lang
   const { space, colors, radius } = useTheme()
@@ -56,8 +62,8 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
     if (spec) navigation.setOptions({ title: t(`item.${spec.id}`) })
   }, [navigation, spec, t])
 
-  const [msisdn, setMsisdn] = useState('')
-  const [amount, setAmount] = useState('')
+  const [msisdn, setMsisdn] = useState(route?.params?.msisdn ?? '')
+  const [amount, setAmount] = useState(route?.params?.amount ?? '')
   const [productCode, setProductCode] = useState('')
   const [queuedId, setQueuedId] = useState<string | null>(null)
 
@@ -75,7 +81,7 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
     }
     if (spec.product && !productCode) found.productCode = 'error.required'
     if (!Number.isFinite(value) || value < MIN_RECHARGE || value > MAX_RECHARGE) {
-      found.amount = 'error.rechargeRange'
+      found.amount = 'error.amountRange'
     }
     return found
   }, [spec, msisdn, productCode, value])
@@ -140,6 +146,15 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
         {t(`sale.intro.${spec.id}`)}
       </Text>
 
+      <DemoData
+        options={saleDemo(spec)}
+        onPick={(demo) => {
+          setMsisdn(demo.msisdn)
+          setAmount(demo.amount)
+          setProductCode(demo.productCode)
+        }}
+      />
+
       <Card>
         {spec.requiresMsisdn ? (
           <Field
@@ -150,7 +165,8 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
             error={msisdn.length > 0 && errors.msisdn ? t(errors.msisdn) : undefined}
             identifier
             maxLength={11}
-            autoFocus
+            // Arriving filled in from Home, the next thing to press is the button.
+            autoFocus={!route?.params?.msisdn}
           />
         ) : null}
 
@@ -221,7 +237,7 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
                       borderColor: on ? colors.brand : colors.ruleControl,
                     }}
                   >
-                    <Text variant="small" weight="700" tone={on ? 'onBrand' : 'ink'}>
+                    <Text variant="small" weight="700" tone={on ? 'brandInk' : 'ink'}>
                       {formatQuantity(denomination, lang)}
                     </Text>
                   </Pressable>

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Teletalk One: management presentation</title>
+<!-- Keys: arrows, Space, Page Up/Down, Home, End · F full screen · N speaker notes.
+     Each <section> is one 1920×1080 slide; its <aside> holds the speaker notes. -->
+<style>
+@font-face{font-family:'Hind Siliguri';font-weight:400;font-display:swap;src:url(fonts/hind-siliguri-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Hind Siliguri';font-weight:500;font-display:swap;src:url(fonts/hind-siliguri-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Hind Siliguri';font-weight:600;font-display:swap;src:url(fonts/hind-siliguri-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Hind Siliguri';font-weight:700;font-display:swap;src:url(fonts/hind-siliguri-latin-700-normal.woff2) format('woff2')}
+/* Only for the taka sign. One entry per weight: a weight range would be picked
+   over the Latin faces above and leave them unused. */
+@font-face{font-family:'Hind Siliguri';font-weight:400;font-display:swap;src:url(fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');unicode-range:U+0980-09FF}
+@font-face{font-family:'Hind Siliguri';font-weight:500;font-display:swap;src:url(fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');unicode-range:U+0980-09FF}
+@font-face{font-family:'Hind Siliguri';font-weight:600;font-display:swap;src:url(fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');unicode-range:U+0980-09FF}
+@font-face{font-family:'Hind Siliguri';font-weight:700;font-display:swap;src:url(fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');unicode-range:U+0980-09FF}
+*{margin:0}
+html,body{height:100%;background:#0C2A20;overflow:hidden}
+#deck{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+#deck section{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+#deck section.on{visibility:visible}
+aside{display:none}
+.arrow{width:44px;height:52px;background:#1F7A52;clip-path:polygon(30% 0,70% 0,70% 50%,100% 50%,50% 100%,0 50%,30% 50%)}
+#bar{position:fixed;right:12px;bottom:12px;display:flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:#0C2A20;color:#F6F7F1;font:500 16px 'Hind Siliguri',Arial,sans-serif;transition:opacity .2s}
+#bar button,#bar a{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer}
+#bar button:hover,#bar a:hover,#bar [aria-pressed=true]{background:#1F7A52}
+#bar :focus-visible{outline:3px solid #F0B64A}
+.idle #bar:not(:focus-within){opacity:0}
+.idle{cursor:none}
+#count{padding:0 8px;font-variant-numeric:tabular-nums}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;padding:20px 24px 72px;box-sizing:border-box;background:#0C2A20;color:#F6F7F1;font:400 22px/1.45 'Hind Siliguri',Arial,sans-serif}
+@page{size:1920px 1080px;margin:0}
+@media print{
+html,body{height:auto;overflow:visible}
+#bar,#notes{display:none!important}
+#deck{position:static;transform:none!important;height:auto}
+#deck section{position:relative;height:1080px;visibility:visible;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+/* Slides */
+section{padding:112px 128px 150px;background:#F6F7F1;color:#123B2E;font-family:'Hind Siliguri',Arial,sans-serif;box-sizing:border-box}
+section.tint{background:#E6EEE5}
+section.dark{background:#123B2E;color:#F6F7F1}
+h1{margin:0;font-size:112px;line-height:1.08;font-weight:700}
+h2{margin:0 0 44px;font-size:60px;line-height:1.15;font-weight:700}
+h3{margin:0;font-size:36px;line-height:1.25;font-weight:700}
+p{margin:0;font-size:30px;line-height:1.4;color:#40524A}
+.dark p{color:#CFE0D6}
+.dark h3{color:#F6F7F1}
+.source{position:absolute;left:128px;top:986px;width:1664px;font-size:24px;line-height:1.3;color:#5A6B63}
+.dark .source{color:#A9C4B6}
+.row{display:flex;gap:32px}
+.col{display:flex;flex-direction:column}
+.card{background:#FFFFFB;border-radius:20px;padding:36px;box-sizing:border-box;flex:1;display:flex;flex-direction:column;gap:14px}
+.tag{font-size:26px;font-weight:600;color:#1F7A52}
+.dark .tag{color:#F0B64A}
+.phone{border:10px solid #0C2A20;border-radius:36px;box-sizing:border-box}
+.shot{border:2px solid #B9C9BE;border-radius:14px;box-sizing:border-box}
+table{width:100%;border-collapse:collapse;border:none}
+th{border:none;border-bottom:3px solid #123B2E;padding:12px 20px 12px 0;text-align:left;font-size:28px;font-weight:600;color:#1F7A52}
+td{border:none;border-bottom:1px solid #B9C9BE;padding:23px 20px 23px 0;text-align:left;font-size:32px;line-height:1.35;color:#40524A;vertical-align:top}
+td b{color:#123B2E}
+section.big .card{padding:44px;gap:20px}
+section.big .card h3{font-size:46px}
+section.big .card p{font-size:36px}
+section.big .card .tag{font-size:30px}
+li{font-size:35px}
+.lede{font-size:36px;line-height:1.35}
+</style>
+</head>
+<body>
+<main id="deck">
+<section id="cover" class="dark">
+<div class="col" style="width:1040px;height:818px;justify-content:center;gap:36px">
+<h1>Teletalk One</h1>
+<p class="lede" style="font-size:44px;color:#F6F7F1">One platform for Teletalk’s whole distribution channel</p>
+<p>Presentation to Teletalk management<br>[Presenter name] · [Date]</p>
+</div>
+<img class="phone" src="img/m-home.png" width="400" height="801" style="width:400px;height:801px;object-fit:cover;position:absolute;left:1392px;top:131px;" alt="Retailer app home screen in English">
+<aside>Good morning. Today is about one decision: whether to connect Teletalk One to your live systems and try it in one zone. The screen on the right is the retailer app. All figures inside the app are sample data.</aside>
+</section>
+
+<section id="summary" class="big">
+<h2>The request in brief</h2>
+<div class="row" style="align-items:stretch">
+<div class="card"><p class="tag">Today</p><h3>A new SIM sale takes 30–40 minutes</h3><p>The retailer activates the SIM in the BVS app, then logs in to Telepay to give the first recharge. Requisition, complaints and commission are in neither app.</p></div>
+<div class="card"><p class="tag">What is ready</p><h3>One app and one portal, built as a working demo</h3><p>Retailers, dealers, zones, F&amp;A and inventory each see their own work in one system. It runs on sample data and is not yet connected to Teletalk’s systems.</p></div>
+<div class="card" style="background:#123B2E"><p class="tag" style="color:#F0B64A">What we ask</p><h3 style="color:#F6F7F1">Approve connection and a one-zone pilot</h3><p style="color:#CFE0D6">We also need a named owner for each system, a confirmed budget line and a pilot zone.</p></div>
+</div>
+<p class="source">30–40 minutes: Sales &amp; Marketing letter to IT &amp; Billing, 17 June 2025</p>
+<aside>If you remember one slide, make it this one. The demo is complete enough to judge. What it cannot show yet is real activation or real money, because that needs access to your systems.</aside>
+</section>
+
+<section id="channel" class="tint">
+<h2>The channel this serves</h2>
+<div class="col" style="gap:30px">
+<div class="row" style="align-items:center;gap:28px"><p style="width:430px;font-size:30px;color:#123B2E">TeleCharge retailers</p><div style="width:900px;height:72px;background:#1F7A52;border-radius:6px"></div><h3 style="font-size:44px">57,000</h3></div>
+<div class="row" style="align-items:center;gap:28px"><p style="width:430px;font-size:30px;color:#123B2E">TBPS retailers</p><div style="width:505px;height:72px;background:#1F7A52;border-radius:6px"></div><h3 style="font-size:44px">32,000</h3></div>
+<div class="row" style="align-items:center;gap:28px"><p style="width:430px;font-size:30px;color:#123B2E">SIM-selling retailers</p><div style="width:281px;height:72px;background:#1F7A52;border-radius:6px"></div><h3 style="font-size:44px">17,800</h3></div>
+<div class="row" style="align-items:center;gap:28px"><p style="width:430px;font-size:30px;color:#123B2E">SIM replacement points</p><div style="width:64px;height:72px;background:#1F7A52;border-radius:6px"></div><h3 style="font-size:44px">4,048</h3></div>
+</div>
+<div class="row" style="margin-top:56px;gap:96px">
+<div class="col"><h3 style="font-size:60px">112</h3><p>dealers, two of them online</p></div>
+<div class="col"><h3 style="font-size:60px">11</h3><p>sales zones</p></div>
+<div class="col"><h3 style="font-size:60px">68</h3><p>field officers</p></div>
+</div>
+<p class="source">Approximate retailer counts by service; one outlet may appear in more than one. Source: Sales, Distribution &amp; CRM department presentation</p>
+<aside>These are your department’s own figures. The point is scale: a few minutes saved, or one wrong entry avoided, repeats across tens of thousands of counters. Please confirm the counts are current before we use them for planning.</aside>
+</section>
+
+<section id="today">
+<h2>One SIM sale, two apps</h2>
+<div class="row" style="align-items:stretch;gap:64px">
+<div class="col" style="width:600px;justify-content:center;gap:12px">
+<p style="font-size:150px;line-height:1;font-weight:700;color:#1F7A52">30–40</p>
+<h3 style="font-size:44px">minutes on average</h3>
+<p>from starting an activation to giving the first recharge</p>
+</div>
+<div class="col" style="width:1000px;gap:20px">
+<div class="card"><p class="tag">First login: BVS app</p><p>SIM activation and SIM replacement only</p></div>
+<div class="card"><p class="tag">Second login: Telepay app</p><p>TeleCharge and TBPS sales, balance and limited sales reports</p></div>
+<div class="card" style="background:#FBE9C6"><p class="tag" style="color:#7A4B00">Missing from the BVS app</p><p>MNP, choice numbers, SIM stock, requisition, complaints, commission, user management and performance reports</p></div>
+</div>
+</div>
+<p style="margin-top:44px">Grameenphone (Cockpit Retail) and Robi (Red Cube) have already introduced apps of this kind.</p>
+<p class="source">Source: Sales &amp; Marketing letter to IT &amp; Billing, 17 June 2025</p>
+<aside>This is the problem in your own words, from the June 2025 letter. The retailer waits, and so does the customer standing at the counter.</aside>
+</section>
+
+<section id="lifting" class="tint">
+<h2>Eight handovers to lift SIMs</h2>
+<div style="display:flex;flex-wrap:wrap;gap:32px">
+<div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">1</p><h3>Raise demand</h3><p style="font-size:28px">Dealer</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">2</p><h3>Recommend</h3><p style="font-size:28px">Field officer</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">3</p><h3>Approve quantity</h3><p style="font-size:28px">Zonal in-charge</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">4</p><h3>Send deposit slip</h3><p style="font-size:28px">Dealer</p></div>
+<div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">5</p><h3>Verify deposit</h3><p style="font-size:28px">Field officer</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">6</p><h3>Record invoice</h3><p style="font-size:28px">Invoice officer</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">7</p><h3>Confirm revenue</h3><p style="font-size:28px">F&amp;A</p></div><div style="background:#FFFFFB;border-radius:16px;padding:24px;box-sizing:border-box;width:392px"><p class="tag">8</p><h3>Deliver with challan</h3><p style="font-size:28px">Inventory officer</p></div>
+</div>
+<div class="row" style="margin-top:36px;align-items:stretch">
+<div class="card" style="padding:30px 36px"><p class="tag" style="color:#7A4B00">Today</p><p>The demand, approval and deposit slip travel by email. The invoice is in ERP and the stock record in DMS.</p></div>
+<div class="card" style="padding:30px 36px;background:#123B2E"><p class="tag" style="color:#F0B64A">In Teletalk One</p><p style="color:#F6F7F1">One request moves from desk to desk, showing who has it now and what each person did.</p></div>
+</div>
+<p class="source">Process: Sales, Distribution &amp; CRM department presentation, simplified to the steps built in the demo</p>
+<aside>We modelled this from your department’s process slides. We need the people who do this work to check it, especially partial dispatch, credit notes and returns.</aside>
+</section>
+
+<section id="solution" class="tint">
+<h2>One platform over existing systems</h2>
+<div class="col" style="gap:18px">
+<div class="row">
+<div class="card" style="background:#1F7A52"><h3 style="color:#FFFFFB">Retailer app</h3><p style="color:#F6F7F1">For the counter: SIM, MNP, recharge, stock, commission and complaints</p></div>
+<div class="card" style="background:#1F7A52"><h3 style="color:#FFFFFB">Management portal</h3><p style="color:#F6F7F1">For dealers, field officers, zones, F&amp;A, inventory and head office</p></div>
+</div>
+<div class="row" style="justify-content:center;height:52px"><div class="arrow" aria-hidden="true"></div></div>
+<div style="background:#123B2E;border-radius:20px;padding:32px 36px"><h3 style="color:#F6F7F1">Integration layer</h3><p style="color:#CFE0D6">64 operations are drafted for Teletalk’s system owners to review</p></div>
+<div class="row" style="justify-content:center;height:52px"><div class="arrow" aria-hidden="true"></div></div>
+<div class="row" style="gap:16px"><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">BVS</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">EC / NID</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">Telepay</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">CBS</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">DMS</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">ERP</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">MNP</p></div><div style="flex:1;background:#FFFFFB;border-radius:14px;padding:22px 8px;box-sizing:border-box"><p style="text-align:center;font-weight:600;color:#123B2E">SMS</p></div></div>
+</div>
+<p style="margin-top:32px">Existing systems stay in place. Teletalk One gives the channel a single way to reach them.</p>
+<p class="source">The connections to these systems are designed but not yet built</p>
+<aside>We are not proposing to replace BVS, DMS or ERP. This is a front door over them. The two upper parts exist as a demo. The middle connection is the work we are asking you to approve.</aside>
+</section>
+
+<section id="visit">
+<h2>A SIM sale in one sitting</h2>
+<div class="col" style="gap:32px;width:1100px">
+<div class="row" style="gap:28px;align-items:flex-start"><p style="width:56px;font-size:44px;line-height:1.1;font-weight:700;color:#1F7A52">1</p><div class="col" style="width:1000px"><h3 style="font-size:40px">Scan the SIM</h3><p style="font-size:32px">The camera reads the serial from the pack. Typing also works.</p></div></div>
+<div class="row" style="gap:28px;align-items:flex-start"><p style="width:56px;font-size:44px;line-height:1.1;font-weight:700;color:#1F7A52">2</p><div class="col" style="width:1000px"><h3 style="font-size:40px">Look up the customer</h3><p style="font-size:32px">NID and date of birth fill in the registration form.</p></div></div>
+<div class="row" style="gap:28px;align-items:flex-start"><p style="width:56px;font-size:44px;line-height:1.1;font-weight:700;color:#1F7A52">3</p><div class="col" style="width:1000px"><h3 style="font-size:40px">Verify the fingerprint</h3><p style="font-size:32px">Through BVS, with a certified reader.</p></div></div>
+<div class="row" style="gap:28px;align-items:flex-start"><p style="width:56px;font-size:44px;line-height:1.1;font-weight:700;color:#1F7A52">4</p><div class="col" style="width:1000px"><h3 style="font-size:40px">Review and submit</h3><p style="font-size:32px">The sale shows as done only after the system confirms it.</p></div></div>
+<div class="row" style="gap:28px;align-items:flex-start"><p style="width:56px;font-size:44px;line-height:1.1;font-weight:700;color:#1F7A52">5</p><div class="col" style="width:1000px"><h3 style="font-size:40px">Give the first recharge</h3><p style="font-size:32px">On the same login, with no second app.</p></div></div>
+</div>
+<img class="phone" src="img/m-act.png" width="352" height="702" style="width:352px;height:702px;object-fit:cover;position:absolute;left:1440px;top:150px;" alt="New SIM activation, SIM serial step with a button to scan the barcode">
+<p class="source">Demo flow. Barcode scanning still needs testing on a real phone, and fingerprint capture needs a certified device</p>
+<aside>Step five is what removes the second login. We have not claimed a new time, because it has to be measured at a real counter. The pilot will measure it against today’s 30 to 40 minutes.</aside>
+</section>
+
+<section id="retailer" class="tint">
+<h2>The retailer app</h2>
+<div class="row" style="gap:44px">
+<div class="col" style="width:320px;gap:14px"><img class="phone" src="img/m-home.png" width="300" height="596" style="width:300px;height:596px;object-fit:cover;" alt="Home screen with balance and quick recharge"><h3 style="font-size:30px">Quick recharge</h3></div>
+<div class="col" style="width:320px;gap:14px"><img class="phone" src="img/m-services.png" width="300" height="596" style="width:300px;height:596px;object-fit:cover;" alt="List of SIM and customer services"><h3 style="font-size:30px">All services</h3></div>
+<div class="col" style="width:320px;gap:14px"><img class="phone" src="img/m-commission.png" width="300" height="596" style="width:300px;height:596px;object-fit:cover;" alt="Commission earned, credited and outstanding"><h3 style="font-size:30px">Commission</h3></div>
+<div class="col" style="width:320px;gap:14px"><img class="phone" src="img/m-bn.png" width="300" height="596" style="width:300px;height:596px;object-fit:cover;" alt="Home screen in Bangla"><h3 style="font-size:30px">Full Bangla</h3></div>
+<div class="col" style="width:240px;gap:28px">
+<div class="col"><h3 style="font-size:60px">30+</h3><p>services for the retailer</p></div>
+<div class="col"><h3 style="font-size:60px">2</h3><p>languages, with Bangla first</p></div>
+</div>
+</div>
+<p class="source">Screens from the working demo. All names and figures are sample data</p>
+<aside>This is a good point to switch to the live demo. Show a recharge from the home screen, then change the language to Bangla.</aside>
+</section>
+
+<section id="portal">
+<h2>The management portal</h2>
+<div class="row" style="gap:44px">
+<div class="col" style="width:810px;gap:16px"><img class="shot" src="img/p-dealer.png" width="810" height="506" style="width:810px;height:506px;object-fit:cover;" alt="Dealer demand list showing which desk each request is at"><h3>Every demand and where it is</h3><p>Dealers and zones see the same request.</p></div>
+<div class="col" style="width:810px;gap:16px"><img class="shot" src="img/p-inventory.png" width="810" height="506" style="width:810px;height:506px;object-fit:cover;" alt="Central inventory showing stock on hand and allocated"><h3>Stock on hand and committed</h3><p>Low items are flagged before they run out.</p></div>
+</div>
+<p style="margin-top:20px"><b>62 services for 13 roles.</b> Each person sees only the services their role allows.</p>
+<p class="source">Screens from the working demo. All names and figures are sample data</p>
+<aside>If you are giving the live demo, sign in as a dealer, raise a demand, then sign in as the zonal in-charge and approve it.</aside>
+</section>
+
+<section id="control" class="tint">
+<h2>How the design protects Teletalk</h2>
+<table>
+<tr><th style="width:560px">Risk</th><th>How Teletalk One handles it</th></tr>
+<tr><td><b>One person controls a whole transaction</b></td><td>Roles are separated. A dealer cannot approve their own demand or issue their own delivery challan.</td></tr>
+<tr><td><b>A sale is reported but never happened</b></td><td>Nothing shows as done until the server confirms it.</td></tr>
+<tr><td><b>Weak network at the counter</b></td><td>The request waits on the phone and is sent again when the connection returns.</td></tr>
+<tr><td><b>The same recharge is sent twice</b></td><td>Every request carries a unique key, so a repeat can be recognised. Teletalk’s systems must support this.</td></tr>
+<tr><td><b>Customer data is exposed</b></td><td>Customer numbers are partly hidden in transaction lists, and access depends on role.</td></tr>
+</table>
+<p class="source">Behaviour of the demo. Security testing on live systems is part of the connection work</p>
+<aside>The duplicate protection has two halves. Ours is built. The other half must be confirmed by the CBS, Telepay and DMS owners.</aside>
+</section>
+
+<section id="status">
+<h2>Where the work stands</h2>
+<div class="row" style="align-items:stretch">
+<div class="card"><p class="tag">Ready to see today</p>
+<ul style="margin:0;padding-left:36px;font-size:35px;line-height:1.35;color:#40524A"><li style="margin-bottom:12px">Retailer app with 30+ services</li><li style="margin-bottom:12px">Management portal with 62 services</li><li style="margin-bottom:12px">All 13 roles, in Bangla and English</li><li style="margin-bottom:12px">The full SIM lifting chain, from demand to delivery</li><li style="margin-bottom:12px">460 automated checks passing</li></ul></div>
+<div class="card" style="background:#FBE9C6"><p class="tag" style="color:#7A4B00">Still to do</p>
+<ul style="margin:0;padding-left:36px;font-size:35px;line-height:1.35;color:#40524A"><li style="margin-bottom:12px">Connect to BVS, Telepay, CBS, DMS and ERP: none is connected yet</li><li style="margin-bottom:12px">Capture real fingerprints on a certified device</li><li style="margin-bottom:12px">Test on real Android phones</li><li style="margin-bottom:12px">Review with retailers, dealers and officers</li><li style="margin-bottom:12px">Build central setup screens, the audit trail and management dashboards</li></ul></div>
+</div>
+<p class="lede" style="margin-top:44px;color:#123B2E;font-weight:600">The demo shows how the work will flow. It cannot yet activate a SIM or move money.</p>
+<aside>Please say this slide plainly. The demo looks finished, and it is important that nobody leaves thinking it is live.</aside>
+</section>
+
+<section id="path" class="tint">
+<h2>The proposed path</h2>
+<div class="row" style="align-items:stretch;gap:24px">
+<div class="card" style="background:#FFFFFB"><p class="tag" style="color:#1F7A52">Step 1</p><h3 style="color:#123B2E">Confirm</h3><p style="color:#123B2E">System owners review the 64 operations. Retailers, dealers and officers walk through the demo and correct it.</p></div>
+<div class="card" style="background:#D3E4D6"><p class="tag" style="color:#17613F">Step 2</p><h3 style="color:#123B2E">Connect</h3><p style="color:#123B2E">BVS and Telepay first, to end the double login. CBS and DMS follow, then ERP and MNP.</p></div>
+<div class="card" style="background:#1F7A52"><p class="tag" style="color:#FFFFFB">Step 3</p><h3 style="color:#FFFFFB">Pilot</h3><p style="color:#FFFFFB">One zone, with real sales. Measure the time per activation, failed transactions and retailer feedback.</p></div>
+<div class="card" style="background:#123B2E"><p class="tag" style="color:#F0B64A">Step 4</p><h3 style="color:#F6F7F1">Roll out</h3><p style="color:#F6F7F1">Extend zone by zone to all 11 once the pilot meets the targets management sets.</p></div>
+</div>
+<div class="card" style="margin-top:36px;padding:30px 36px"><h3>Later phases</h3><p>Sales forecasting, retailer scoring, fraud detection and demand planning, once there is live data to learn from.</p></div>
+<p class="source">Based on the Proposed Scope of Development. Dates depend on when access to each system is available</p>
+<aside>We are not giving dates today because they depend on access to your systems. We can bring a dated plan once each system has an owner.</aside>
+</section>
+
+<section id="needs">
+<h2>What we need from each owner</h2>
+<table>
+<tr><th style="width:400px">System</th><th>What must be confirmed</th><th style="width:260px">Teletalk owner</th></tr>
+<tr><td><b>BVS and EC / NID</b></td><td>Test access, customer lookup and the approved fingerprint device</td><td>To be named</td></tr>
+<tr><td><b>Telepay and CBS</b></td><td>Recharge, balance and protection against sending twice</td><td>To be named</td></tr>
+<tr><td><b>DMS</b></td><td>SIM stock by serial, for dealer, SR and retailer</td><td>To be named</td></tr>
+<tr><td><b>ERP</b></td><td>Whether Teletalk One creates the invoice or only records its number</td><td>To be named</td></tr>
+<tr><td><b>MNP and SMS</b></td><td>Port-in and port-out status, OTP and customer messages</td><td>To be named</td></tr>
+<tr><td><b>Regulatory</b></td><td>BTRC and EC clearance for fingerprint capture on a retailer’s phone</td><td>To be named</td></tr>
+</table>
+<p class="source">The ERP answer affects cost and schedule the most among the open technical questions</p>
+<aside>The most useful result of today would be filling in the last column. One named person per row is enough to start.</aside>
+</section>
+
+<section id="decision" class="dark">
+<h2>Decisions requested today</h2>
+<div class="col" style="gap:52px">
+<div class="row" style="gap:36px;align-items:flex-start"><p style="width:70px;font-size:60px;line-height:1.05;font-weight:700;color:#F0B64A">1</p><div class="col" style="width:1500px;gap:4px"><h3 style="font-size:50px">Approve connection and a one-zone pilot</h3><p style="font-size:34px">Teletalk One moves from a demo to a controlled trial with real sales.</p></div></div>
+<div class="row" style="gap:36px;align-items:flex-start"><p style="width:70px;font-size:60px;line-height:1.05;font-weight:700;color:#F0B64A">2</p><div class="col" style="width:1500px;gap:4px"><h3 style="font-size:50px">Name an owner for each system</h3><p style="font-size:34px">One person each for BVS, Telepay, CBS, DMS, ERP and MNP.</p></div></div>
+<div class="row" style="gap:36px;align-items:flex-start"><p style="width:70px;font-size:60px;line-height:1.05;font-weight:700;color:#F0B64A">3</p><div class="col" style="width:1500px;gap:4px"><h3 style="font-size:50px">Confirm the budget line</h3><p style="font-size:34px">Requested for IT &amp; Billing in the letter of 17 June 2025. Amount: [৳ __]</p></div></div>
+<div class="row" style="gap:36px;align-items:flex-start"><p style="width:70px;font-size:60px;line-height:1.05;font-weight:700;color:#F0B64A">4</p><div class="col" style="width:1500px;gap:4px"><h3 style="font-size:50px">Choose the pilot zone</h3><p style="font-size:34px">Management also sets the targets the pilot must meet.</p></div></div>
+</div>
+<p class="source">After approval, the first step is a working session with the system owners</p>
+<aside>Go through the four one at a time and note the answer to each. If budget needs longer, items two and four can still be settled today.</aside>
+</section>
+</main>
+<div id="notes" hidden></div>
+<nav id="bar" aria-label="Presentation controls">
+<button id="prev" aria-label="Previous slide">←</button>
+<span id="count" aria-live="polite"></span>
+<button id="next" aria-label="Next slide">→</button>
+<button id="note" aria-pressed="false">Notes</button>
+<button id="full">Full screen</button>
+<a href="/" target="teletalk-one-app">Open the app</a>
+</nav>
+<script>
+;(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var deck = $('deck'), notes = $('notes')
+  var slides = [].slice.call(deck.querySelectorAll('section'))
+  var at = 0
+
+  function fit() {
+    var h = innerHeight - (notes.hidden ? 0 : notes.offsetHeight)
+    var s = Math.min(innerWidth / 1920, h / 1080)
+    deck.style.top = h / 2 + 'px'
+    deck.style.transform = 'scale(' + s + ') translate(-50%,-50%)'
+  }
+  function show(n) {
+    at = Math.max(0, Math.min(slides.length - 1, n))
+    slides.forEach(function (s, i) { s.classList.toggle('on', i === at) })
+    $('count').textContent = at + 1 + ' / ' + slides.length
+    notes.textContent = slides[at].querySelector('aside').textContent
+    history.replaceState(null, '', '#' + (at + 1))
+    fit()
+  }
+  function toggleNotes() {
+    notes.hidden = !notes.hidden
+    $('note').setAttribute('aria-pressed', String(!notes.hidden))
+    fit()
+  }
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen()
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen()
+  }
+
+  $('prev').onclick = function () { show(at - 1) }
+  $('next').onclick = function () { show(at + 1) }
+  $('note').onclick = toggleNotes
+  $('full').onclick = toggleFull
+
+  addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    // Space and Enter on a focused button belong to that button.
+    if (e.key === ' ' && e.target.closest('#bar')) return
+    var k = e.key
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ') show(at + 1)
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') show(at - 1)
+    else if (k === 'Home') show(0)
+    else if (k === 'End') show(slides.length - 1)
+    else if (k === 'f' || k === 'F') toggleFull()
+    else if (k === 'n' || k === 'N') toggleNotes()
+    else return
+    e.preventDefault()
+  })
+
+  var x = null
+  deck.addEventListener('touchstart', function (e) { x = e.touches.length === 1 ? e.touches[0].clientX : null }, { passive: true })
+  deck.addEventListener('touchend', function (e) {
+    if (x === null) return
+    var d = e.changedTouches[0].clientX - x
+    if (Math.abs(d) > 50) show(at + (d < 0 ? 1 : -1))
+  })
+
+  var timer
+  function awake() {
+    document.body.classList.remove('idle')
+    clearTimeout(timer)
+    timer = setTimeout(function () { document.body.classList.add('idle') }, 3000)
+  }
+  addEventListener('pointermove', awake)
+  addEventListener('pointerdown', awake)
+  addEventListener('resize', fit)
+  addEventListener('hashchange', function () { show(parseInt(location.hash.slice(1), 10) - 1 || 0) })
+  show(parseInt(location.hash.slice(1), 10) - 1 || 0)
+  awake()
+})()
+</script>
+</body>
+</html>

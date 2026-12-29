@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Icon } from '../../components/Icon'
+import { ServiceArt } from './ServiceArt'
 import type { MenuItem } from './menu'
 
 /**
@@ -35,7 +35,7 @@ export const ServiceTile = memo(function ServiceTile({
       onClick={onOpen}
     >
       <span className="tile__icon">
-        <Icon name={item.icon} size={big ? 26 : 22} />
+        <ServiceArt id={item.id} />
       </span>
       <span className="tile__label">{t(`item.${item.id}`)}</span>
     </button>

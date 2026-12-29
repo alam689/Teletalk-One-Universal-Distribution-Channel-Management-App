@@ -30,7 +30,7 @@ import { Icon, type IconName } from './Icon'
 
 /* --------------------------------- text ---------------------------------- */
 
-type TextTone = 'ink' | 'soft' | 'muted' | 'brand' | 'danger' | 'ok' | 'warn' | 'onBrand'
+type TextTone = 'ink' | 'soft' | 'muted' | 'brand' | 'danger' | 'ok' | 'warn' | 'onBrand' | 'brandInk'
 type TextVariant = 'display' | 'title' | 'heading' | 'body' | 'small' | 'caption'
 
 export interface TextProps {
@@ -79,6 +79,7 @@ export function Text({
     ok: colors.ok,
     warn: colors.warn,
     onBrand: colors.onBrand,
+    brandInk: colors.brandInk,
   }
 
   const tight = variant === 'display' || variant === 'title'
@@ -198,7 +199,7 @@ export function Button({
   }[variant]
 
   const fg = {
-    primary: colors.onBrand,
+    primary: colors.brandInk,
     secondary: colors.ink,
     ghost: colors.brand,
     danger: colors.danger,
@@ -340,6 +341,8 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
             ...(identifier
               ? { fontFamily: Platform.select(monoFamily), letterSpacing: 0.4 }
               : null),
+            // The browser's own ring is black. Still a ring, in our colour.
+            ...(Platform.OS === 'web' ? { outlineColor: colors.focus } : null),
           }}
         />
         {suffix}

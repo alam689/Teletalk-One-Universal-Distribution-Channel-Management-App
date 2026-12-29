@@ -110,7 +110,7 @@
   justify-content: center;
   min-height: 100vh;
   padding: 24px;
-  background: #f1f8f4;
+  background: #eef1ea;
 }
 
 .crash__card {
@@ -119,10 +119,10 @@
   flex-direction: column;
   gap: 12px;
   padding: 32px;
-  background: #ffffff;
+  background: #fafbf7;
   border: 1px solid #d8e6de;
   border-radius: 18px;
-  color: #0f1f18;
+  color: #26352e;
   font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -140,7 +140,7 @@
 }
 
 .crash__body--en {
-  color: #5f7269;
+  color: #586a61;
 }
 
 .crash__btn {
@@ -148,7 +148,7 @@
   margin-top: 8px;
   min-height: 44px;
   padding: 12px 24px;
-  background: #0b7a4f;
+  background: #2a7053;
   color: #ffffff;
   border: none;
   border-radius: 12px;

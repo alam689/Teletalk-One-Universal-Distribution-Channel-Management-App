@@ -349,6 +349,9 @@ export function LoginPage() {
               <p className="login__foot-body">{t('login.helpBody')}</p>
               {import.meta.env.DEV && step === 'identity' && (
                 <div className="login__demo">
+                  <a href="/presentation/" target="_blank" rel="noopener">
+                    {t('nav.presentation')}
+                  </a>
                   <strong>{t('login.demoTitle')}</strong>
                   <span className="identifier">{t('login.demoBody')}</span>
                   <ul className="login__accounts">

@@ -172,7 +172,7 @@
 .profile__head .profile__avatar {
   width: 72px;
   height: 72px;
-  background: linear-gradient(150deg, #f6d36b 0%, var(--gold) 60%, #c9962a 100%);
+  background: linear-gradient(150deg, #e9d59b 0%, var(--gold) 60%, #bfa259 100%);
   color: #2b2208;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 24px -10px rgba(0, 0, 0, 0.6);

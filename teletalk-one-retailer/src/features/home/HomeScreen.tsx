@@ -1,19 +1,29 @@
 import { useCallback, useMemo } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { useNavigation } from '@react-navigation/native'
+import { useIsFocused, useNavigation } from '@react-navigation/native'
 import { LinearGradient } from 'expo-linear-gradient'
+import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/ui'
 import { Icon } from '../../components/Icon'
-import { TeletalkMark } from '../../components/TeletalkMark'
+import { BrandBand } from '../../components/BrandBand'
 import { useTheme } from '../../theme/ThemeProvider'
 import { formatMoney, formatQuantity, type Lang } from '../../i18n/format'
 import { useResource } from '../../lib/useResource'
 import { useAuth, useSession } from '../auth/AuthProvider'
-import { getCommission, getStock } from '../counter/counterApi'
+import { getCommission, getOutstanding, getStock } from '../counter/counterApi'
 import { StatusBanners, useUnsettledCount } from '../outbox/OutboxBanner'
-import { menuFor, type Destination, type MenuItem } from './menu'
+import { BalanceCard, DueStrip, FeatureRow, type HomeFigure } from './HomeCards'
+import { PromoSlot } from './PromoBanner'
+import { QuickRecharge } from './QuickRecharge'
+import { PromoCarousel } from './PromoCarousel'
+import { ServiceArt } from './ServiceArt'
+import { usePromos } from './usePromos'
+import { findMenuItem, menuFor, quickActions, type Destination, type MenuItem } from './menu'
+
+/** Best first, so this keeps the live offers and campaigns. More never come round. */
+const CAROUSEL_MAX = 6
 
 /**
  * The counter's first screen, in the shape a Bangladeshi retailer already
@@ -38,7 +48,7 @@ import { menuFor, type Destination, type MenuItem } from './menu'
  */
 export function HomeScreen() {
   const { t, i18n } = useTranslation()
-  const { colors, space, radius, category, theme } = useTheme()
+  const { colors, space, radius, category } = useTheme()
   const insets = useSafeAreaInsets()
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>()
   const session = useSession()
@@ -53,61 +63,71 @@ export function HomeScreen() {
   const { balance, commissionToday } = session.stats
   const commission = useResource('commission-today', (signal) => getCommission('today', signal))
   const stock = useResource('stock-sim', (signal) => getStock('sim', signal))
+  const seesDue = can('outstanding.view')
+  const due = useResource(`outstanding:${seesDue}`, (signal) =>
+    seesDue ? getOutstanding(signal) : Promise.resolve(null),
+  )
 
   const reload = useCallback(() => {
     commission.reload()
     stock.reload()
-  }, [commission, stock])
+    due.reload()
+  }, [commission, stock, due])
 
   const groups = useMemo(() => menuFor(can), [can])
+  const featured = useMemo(() => quickActions(can), [can])
+  const promos = usePromos()
+  const focused = useIsFocused()
 
   const go = (to: Destination) =>
     navigation.navigate(to.screen, to.id ? { id: to.id } : undefined)
 
-  /** The band stays dark in both themes — it always carries white text. */
-  const band: readonly [string, string] =
-    theme === 'dark' ? ['#04241a', '#075437'] : ['#0b7a4f', '#12a06a']
+  /** The screen behind a number, if this session may open it. */
+  const behind = (id: string): Destination | undefined => {
+    const item = findMenuItem(id)
+    return item && can(item.capability) ? item.to : undefined
+  }
+
+  const figures: HomeFigure[] = [
+    {
+      id: 'commission',
+      label: t('home.commissionLabel'),
+      value: formatMoney(commission.data?.total ?? commissionToday ?? 0, lang),
+      to: behind('commission'),
+    },
+    {
+      id: 'stock',
+      label: t('home.stockLabel'),
+      value: formatQuantity(stock.data?.total ?? session.stats.simStock ?? 0, lang),
+      to: behind('simStock'),
+    },
+    {
+      id: 'outbox',
+      label: t('outbox.title'),
+      value: formatQuantity(pending, lang),
+      to: { screen: 'Outbox' },
+    },
+  ]
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.paper }}
+      // The first tap on a button counts even while the keypad is up.
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: space.s8 }}
       refreshControl={
         <RefreshControl
-          refreshing={commission.loading || stock.loading}
+          refreshing={commission.loading || stock.loading || due.loading}
           onRefresh={reload}
           tintColor={colors.brand}
           progressViewOffset={insets.top}
         />
       }
     >
-      <LinearGradient
-        colors={band}
-        style={{ paddingTop: insets.top + space.s4, paddingBottom: space.s7 }}
-      >
-        {/* The mark sits to the LEFT of the wordmark, in both languages. It is
-            a lockup, not a stack: Bangla and English set to different widths,
-            and a centred mark above a centred word drifts visibly when the
-            language flips. Left of the name it stays put. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: space.s3,
-          }}
-        >
-          <TeletalkMark size={44} color={colors.onBrand} />
-          <View style={{ gap: 2 }}>
-            <Text variant="title" tone="onBrand">
-              {t('app.name')}
-            </Text>
-            <Text variant="caption" style={{ color: colors.onBrandSoft }}>
-              {t('app.dept')}
-            </Text>
-          </View>
-        </View>
-      </LinearGradient>
+      {/* Light clock and battery on the green, and only while it is in front:
+          tabs stay mounted, and the other screens open on a pale header. */}
+      {focused ? <StatusBar style="light" /> : null}
+      <BrandBand />
 
       {/* The account strip, overlapping the band. The overflow opens the
           profile, which is where the outlet's details and sign-out live. */}
@@ -160,45 +180,36 @@ export function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Float, commission, stock, queue. Two by two rather than four across:
-          "টেলিচার্জ ব্যালান্স" does not fit in a quarter of a 360px screen, and
-          a truncated label on the one number a retailer opens the app for is
-          not a trade worth making. */}
-      <View
-        style={{
-          marginHorizontal: space.s3,
-          padding: space.s3,
-          borderBottomLeftRadius: radius.lg,
-          borderBottomRightRadius: radius.lg,
-          backgroundColor: colors.surface,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderTopWidth: 0,
-          borderColor: colors.ruleSoft,
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Figure
-          label={t('home.balanceLabel')}
-          value={balance === undefined ? '—' : formatMoney(balance, lang)}
-          strong
+      <BalanceCard
+        balance={balance}
+        figures={figures}
+        canRecharge={can('recharge.sell')}
+        onOpen={go}
+      />
+
+      {can('recharge.sell') ? (
+        <QuickRecharge
+          onNext={(sale) => navigation.navigate('Sale', { id: 'recharge', ...sale })}
         />
-        <Figure
-          label={t('home.commissionLabel')}
-          value={formatMoney(commission.data?.total ?? commissionToday ?? 0, lang)}
-        />
-        <Figure
-          label={t('home.stockLabel')}
-          value={formatQuantity(stock.data?.total ?? session.stats.simStock ?? 0, lang)}
-        />
-        <Figure label={t('home.pendingLabel')} value={formatQuantity(pending, lang)} />
-      </View>
+      ) : null}
+
+      <DueStrip due={due.data} onOpen={go} />
 
       <View style={{ paddingHorizontal: space.s3, paddingTop: space.s3 }}>
         <StatusBanners />
       </View>
 
-      {groups.map((group) => (
+      <FeatureRow items={featured} onOpen={go} />
+
+      <View style={{ marginTop: space.s4 }}>
+        <PromoCarousel
+          promos={promos && promos.slice(0, CAROUSEL_MAX)}
+          active={focused}
+          onOpen={go}
+        />
+      </View>
+
+      {groups.map((group, groupIndex) => (
         <View key={group.id} style={{ marginTop: space.s4 }}>
           {/* The heading, with the rule running off to the right — the
               separator between one kind of work and the next. */}
@@ -246,11 +257,19 @@ export function HomeScreen() {
               />
             ))}
           </View>
+
+          {/* An advert between one kind of work and the next, as the MFS apps
+              do. Not after the last group: the OTP notice closes the page. */}
+          {groupIndex < groups.length - 1 ? (
+            <View style={{ marginHorizontal: space.s3, marginTop: space.s4 }}>
+              <PromoSlot promos={promos} slot={groupIndex} onOpen={go} />
+            </View>
+          ) : null}
         </View>
       ))}
 
-      {/* Where a bank app carries an advert. The retailer's equivalent is the
-          one message that prevents the fraud this channel actually sees:
+      {/* The last thing on the page is not an advert. It is the one message
+          that prevents the fraud this channel actually sees:
           nobody from Teletalk ever asks for an OTP. */}
       <View
         style={{
@@ -274,22 +293,6 @@ export function HomeScreen() {
 }
 
 /* --------------------------------- pieces --------------------------------- */
-
-function Figure({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  const { space } = useTheme()
-  return (
-    <View
-      style={{ flexBasis: '50%', gap: 2, paddingVertical: space.s2, paddingRight: space.s2 }}
-    >
-      <Text variant="caption" tone="muted" numberOfLines={1}>
-        {label}
-      </Text>
-      <Text variant="small" weight="700" tone={strong ? 'brand' : 'ink'} numberOfLines={1}>
-        {value}
-      </Text>
-    </View>
-  )
-}
 
 function Cell({
   item,
@@ -325,7 +328,7 @@ function Cell({
         flexBasis: '33.33%',
         alignItems: 'center',
         gap: space.s2,
-        paddingVertical: space.s4,
+        paddingVertical: space.s3,
         paddingHorizontal: space.s2,
         backgroundColor: pressed ? colors.surface2 : 'transparent',
         borderRightWidth: lastColumn ? 0 : StyleSheet.hairlineWidth,
@@ -333,18 +336,18 @@ function Cell({
         borderColor: colors.ruleSoft,
       })}
     >
-      <View
+      <LinearGradient
+        colors={[colors.surface2, tint.well]}
         style={{
-          width: 52,
-          height: 52,
+          alignSelf: 'stretch',
+          height: 80,
           borderRadius: 16,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: tint.well,
         }}
       >
-        <Icon name={item.icon} size={26} color={tint.ink} />
-      </View>
+        <ServiceArt id={item.id} size={66} />
+      </LinearGradient>
       <Text variant="caption" weight="600" center numberOfLines={2}>
         {t(`item.${item.id}`)}
       </Text>

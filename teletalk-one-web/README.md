@@ -158,24 +158,51 @@ say "you are following the operating system, which currently means light". A
 
 ## Icons and category colour
 
-Icons are **duotone** — a filled mass under stroked detail. Line-only glyphs at
-22px on a counter phone in daylight all collapse into the same grey scribble;
-the mass is what makes a SIM read as a SIM.
+**Service tiles** carry realistic artwork, one object per service, in
+`features/home/ServiceArt.tsx`: one light from the upper left, one leaning angle,
+one unthemed material palette. It is inline SVG, so it costs no image requests.
+Gradients are defined once per page by `<ServiceArtDefs />`; any page that renders
+a `ServiceTile` must render that too. A new service in `menu.ts` needs an entry in
+`ART`, and `ServicesPage.test.tsx` fails without one.
 
-Each of the ten groups has its own well/ink pair (`--cat-*`), so a 62-tile grid
-is scannable by hue before it is read. Wells are low-chroma tints, inks the same
-hue darkened past 4.5:1 against their own well; the lowest measured pair is
-4.1:1, well clear of the 3:1 non-text threshold. Quick-action tiles invert the
-pair — solid ink, light glyph — so the four things done most carry more weight
-than the catalogue below.
+**Everything else** uses the duotone set in `components/Icon.tsx` — a filled mass
+under stroked detail, because line-only glyphs at 22px on a counter phone in
+daylight all collapse into the same grey scribble.
+
+Each of the ten groups has its own well/ink pair (`--cat-*`), which colours the
+stage the object stands on, so a 62-tile grid is scannable by hue before it is
+read. Quick actions use the same object on a taller stage.
+
+## Advert banners
+
+A banner separates each service category from the next on `/services` and Home
+(`features/home/PromoBanner.tsx`). `usePromos.ts` fills them from the live
+campaign and offer endpoints, limited to what the role may see, then from house
+banners for services the role can open. Figures only ever come from the server.
+Banners disappear while somebody is searching.
+
+## Management presentation
+
+`presentation/index.html` is the deck for Teletalk management, as one page with
+its own pictures and fonts. With `npm run dev` running, open it from the login
+page, from the header, or at `/presentation/`. Arrow keys move, F is full screen,
+N shows the speaker notes, and printing gives one slide per page.
+
+It quotes internal Teletalk documents, so it is kept out of `public/`: no build
+contains it and the GitHub Pages site never gets it.
 
 ## Brand
 
-`--brand-bright` (`#00A651`/`#00B84D`, the logo and site green) reaches only
-3.2:1 on white, so it carries icons, rules and gradient stops — never small
-text. `--brand` is the darkened variant for anything text-bearing.
+The palette is soft on purpose: this screen is open all day on a shop counter.
+No pure white, no near-black, no large saturated area, and shallow shadows. The
+greens are the Teletalk hue, muted. `npm run contrast:check` is what stops soft
+becoming illegible.
+
+`--brand-bright` is too light for text, so it carries icons, rules and gradient
+stops only. `--brand` is the darker variant for anything text-bearing.
 `--brand-panel` is separate again, because `--brand` flips *light* in dark theme
-while the green panel must stay dark under white text.
+while the green panel must stay dark under light text. The retailer app's
+`theme/tokens.ts` holds the same values; change both together.
 
 ## Structure
 

@@ -88,7 +88,7 @@
   flex: none;
   border-radius: 11px;
   /* The app-icon tile from the plate: bright Teletalk green, white swoosh. */
-  background: linear-gradient(150deg, #3cc163 0%, #18a04b 55%, #0f8a3f 100%);
+  background: linear-gradient(150deg, #5cab7e 0%, #3f9068 55%, #357c59 100%);
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px -6px rgba(0, 0, 0, 0.5);
 }
@@ -144,8 +144,8 @@
 
 /* Active reads like the plate's white "download" pill: solid white, green ink. */
 .topnav__link.is-active {
-  background: #ffffff;
-  color: #0a4a2f;
+  background: var(--on-brand);
+  color: #1c4a37;
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
 }
 
@@ -188,7 +188,7 @@
   height: 34px;
   border-radius: 50%;
   /* Gold coin on green: the initial is dark ink on gold, well past 4.5:1. */
-  background: linear-gradient(150deg, #f6d36b 0%, var(--gold) 60%, #c9962a 100%);
+  background: linear-gradient(150deg, #e9d59b 0%, var(--gold) 60%, #bfa259 100%);
   color: #2b2208;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
   font-size: var(--fs-sm);

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { Text as RNText } from 'react-native'
 import { I18nextProvider } from 'react-i18next'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { i18n, initI18n } from '../../i18n'
 import { hydrateStorage } from '../../lib/storage'
 import { ThemeProvider } from '../../theme/ThemeProvider'
@@ -49,12 +50,19 @@ function AuthStatus() {
   return <RNText testID="status">{status}</RNText>
 }
 
+const METRICS = {
+  frame: { x: 0, y: 0, width: 360, height: 780 },
+  insets: { top: 24, left: 0, right: 0, bottom: 0 },
+}
+
 function renderLogin() {
   return render(
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
         <AuthProvider>
-          <LoginScreen />
+          <SafeAreaProvider initialMetrics={METRICS}>
+            <LoginScreen />
+          </SafeAreaProvider>
           <AuthStatus />
         </AuthProvider>
       </ThemeProvider>
@@ -109,4 +117,11 @@ it('refuses to continue until the POS code is complete', async () => {
 
   await fireEvent.changeText(screen.getByLabelText('POS code'), '20060794')
   expect(disabled()).toBe(false)
+})
+
+it('fills in the POS code of the demo role you pick', async () => {
+  await renderLogin()
+  await fireEvent.press(screen.getByLabelText('Dealer, 30020001'))
+  expect(screen.getByLabelText('POS code').props.value).toBe('30020001')
+  expect(screen.getByLabelText('Dealer, 30020001').props.accessibilityState.selected).toBe(true)
 })

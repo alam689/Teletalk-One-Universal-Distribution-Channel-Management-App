@@ -98,6 +98,12 @@
   color: var(--muted);
 }
 
+.login__demo a {
+  color: var(--brand);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
 /* Dev-only role picker. One account per role, so every capability set in the
    org model can be signed into and reviewed. */
 .login__accounts {

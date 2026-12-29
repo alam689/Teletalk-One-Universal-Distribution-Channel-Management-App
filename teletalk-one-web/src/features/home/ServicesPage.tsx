@@ -1,9 +1,12 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Field } from '../../components/ui'
 import { useAuth } from '../auth/AuthProvider'
+import { ServiceArtDefs } from './ServiceArt'
 import { ServiceTile } from './ServiceTile'
+import { PromoSlot } from './PromoBanner'
+import { usePromos } from './usePromos'
 import { MENU } from './menu'
 import './home.css'
 
@@ -29,6 +32,10 @@ export default function ServicesPage() {
     })).filter((g) => g.items.length > 0)
   }, [deferred, t, can])
 
+  const promos = usePromos()
+  // Somebody searching wants the match, not an advert between two of them.
+  const searching = deferred.trim() !== ''
+
   const matches = groups.reduce((n, g) => n + g.items.length, 0)
 
   const onQuery = (value: string) => {
@@ -41,6 +48,7 @@ export default function ServicesPage() {
 
   return (
     <div className="home">
+      <ServiceArtDefs />
       <section className="home__section">
         <div className="home__section-head">
           <h1 className="home__title">{t('nav.services')}</h1>
@@ -64,19 +72,22 @@ export default function ServicesPage() {
         {matches === 0 ? (
           <p className="home__empty">{t('home.noMatch', { query: deferred.trim() })}</p>
         ) : (
-          groups.map((group) => (
-            <section key={group.id} className="home__group">
-              <h2 className="home__group-title">{t(`group.${group.id}`)}</h2>
-              <div className="tiles">
-                {group.items.map((item) => (
-                  <ServiceTile
-                    key={item.id}
-                    item={item}
-                    onOpen={() => navigate(`/services/${item.id}`)}
-                  />
-                ))}
-              </div>
-            </section>
+          groups.map((group, i) => (
+            <Fragment key={group.id}>
+              <section className="home__group">
+                <h2 className="home__group-title">{t(`group.${group.id}`)}</h2>
+                <div className="tiles">
+                  {group.items.map((item) => (
+                    <ServiceTile
+                      key={item.id}
+                      item={item}
+                      onOpen={() => navigate(`/services/${item.id}`)}
+                    />
+                  ))}
+                </div>
+              </section>
+              {!searching && i < groups.length - 1 && <PromoSlot promos={promos} slot={i} />}
+            </Fragment>
           ))
         )}
       </section>

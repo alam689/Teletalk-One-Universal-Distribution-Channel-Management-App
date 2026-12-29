@@ -1,3 +1,4 @@
+import { formatIdentifier } from '../../i18n/format'
 import type { OutboxEntry } from '../../lib/outbox'
 import type { IconName } from '../../components/Icon'
 
@@ -85,6 +86,65 @@ export function applyFilter(rows: LedgerEntry[], filter: LedgerFilter): LedgerEn
     default:
       return rows
   }
+}
+
+/* ---------------------------- search and dates --------------------------- */
+
+/** Matched the way the query is read: without its hyphens. */
+const reference = (id: string) => id.toLowerCase().replace(/-/g, '')
+
+/**
+ * Rows for a customer's number, or for the reference on a receipt.
+ *
+ * Part of a number is enough here, unlike the customer lookup: this searches
+ * the outlet's own transactions, not the subscriber base. A number pasted as
+ * +88015… matches the 015… the ledger holds.
+ */
+export function searchLedger(rows: LedgerEntry[], query: string): LedgerEntry[] {
+  const wanted = formatIdentifier(query).toLowerCase()
+  if (!wanted) return rows
+  const number = wanted.replace(/^\+?880(?=1)/, '0')
+  return rows.filter((r) => r.msisdn.includes(number) || reference(r.id).includes(wanted))
+}
+
+export type LedgerSpan = 'any' | 'today' | 'week' | 'month' | 'custom'
+
+/** Days as `YYYY-MM-DD`, both included. An absent end is open. */
+export interface DayRange {
+  from?: string
+  to?: string
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** The day on the retailer's own clock. `toISOString` would give London's. */
+export const dayOf = (date: Date): string =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+export function spanRange(span: LedgerSpan, custom: DayRange, now = new Date()): DayRange {
+  if (span === 'any') return {}
+  if (span === 'custom') return custom
+  const back = { today: 0, week: 6, month: 29 }[span]
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)
+  return { from: dayOf(from), to: dayOf(now) }
+}
+
+/** An `error.*` key for a typed day, or null. Blank is an open end, not a mistake. */
+export function dayError(day: string): string | null {
+  if (!day) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) return 'error.dateInvalid'
+  const [, y, m, d] = match.map(Number)
+  // The round trip rejects 2026-02-30, which Date would roll into March.
+  return dayOf(new Date(y!, m! - 1, d)) === day ? null : 'error.dateInvalid'
+}
+
+export function inRange(rows: LedgerEntry[], { from, to }: DayRange): LedgerEntry[] {
+  // ISO days compare correctly as text.
+  return rows.filter((r) => {
+    const day = dayOf(new Date(r.at))
+    return (!from || day >= from) && (!to || day <= to)
+  })
 }
 
 /** Newest first, with the queue's own rows above the server's at equal times. */
