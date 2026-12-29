@@ -116,6 +116,21 @@ export function AppShell() {
             </button>
           )}
 
+          {/* The management presentation, for the person giving the demo. It lives
+              outside `public/`, so only the dev server has it and no build does. */}
+          {import.meta.env.DEV && (
+            <a
+              className="iconbtn hide-sm"
+              href="/presentation/"
+              target="_blank"
+              rel="noopener"
+              title={t('nav.presentation')}
+              aria-label={t('nav.presentation')}
+            >
+              <Icon name="poster" size={20} />
+            </a>
+          )}
+
           {/* Symbols, not words. Two labelled chips in a top bar that also
               carries a wordmark, a POS code, a bell and an account control is
               four competing text elements; as icons they read as controls at a

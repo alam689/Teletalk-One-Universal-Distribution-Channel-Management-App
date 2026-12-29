@@ -181,6 +181,16 @@ campaign and offer endpoints, limited to what the role may see, then from house
 banners for services the role can open. Figures only ever come from the server.
 Banners disappear while somebody is searching.
 
+## Management presentation
+
+`presentation/index.html` is the deck for Teletalk management, as one page with
+its own pictures and fonts. With `npm run dev` running, open it from the login
+page, from the header, or at `/presentation/`. Arrow keys move, F is full screen,
+N shows the speaker notes, and printing gives one slide per page.
+
+It quotes internal Teletalk documents, so it is kept out of `public/`: no build
+contains it and the GitHub Pages site never gets it.
+
 ## Brand
 
 The palette is soft on purpose: this screen is open all day on a shop counter.

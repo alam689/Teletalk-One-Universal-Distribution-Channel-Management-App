@@ -78,6 +78,7 @@
     "backToHome": "Back to home",
     "backToServices": "Back to services",
     "backToProfile": "Back to profile",
+    "presentation": "Management presentation",
     "openMenu": "Open menu",
     "notifications": "Notifications",
     "unread": "{{count, qty}} new"
