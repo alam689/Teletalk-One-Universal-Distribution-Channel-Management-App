@@ -215,6 +215,12 @@ export const SEARCH_DEMO: DemoOption<string>[] = [
   search('demo.tooShort', '01512', 'fail'),
 ]
 
+export const LEDGER_DEMO: DemoOption<string>[] = [
+  search('demo.byNumber', DEMO_MSISDN),
+  search('demo.byReference', 'RCH20268839'),
+  search('demo.noMatch', '01599999999'),
+]
+
 /** Digits to look for in the number pool. */
 export const NUMBER_DEMO: DemoOption<string>[] = [
   search('demo.works', '7777'),

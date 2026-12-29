@@ -24,6 +24,10 @@ const G = {
   // --- SIM & customer -------------------------------------------------
   sim: { fill: 'M7 3h6l4 4v14H7z', line: 'M7 3h6l4 4v14H7z M11 11h6 M11 15h6 M11 7h2' },
   simSwap: { fill: 'M6 3h6l4 4v6H6z', line: 'M6 3h6l4 4v6H6z M10 7h2 M4 18h11 M12 15l3 3-3 3' },
+  scan: {
+    fill: 'M6 8h12v8H6z',
+    line: 'M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M8 8.5v7 M11 8.5v7 M13.5 8.5v7 M16 8.5v7',
+  },
   number: {
     fill: 'M4 4h16v16H4z',
     line: 'M4 4h16v16H4z M4 9.5h16 M4 14.5h16 M10 4.5l-1 15 M16 4.5l-1 15',

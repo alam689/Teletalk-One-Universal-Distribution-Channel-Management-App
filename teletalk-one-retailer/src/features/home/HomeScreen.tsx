@@ -16,6 +16,7 @@ import { getCommission, getOutstanding, getStock } from '../counter/counterApi'
 import { StatusBanners, useUnsettledCount } from '../outbox/OutboxBanner'
 import { BalanceCard, DueStrip, FeatureRow, type HomeFigure } from './HomeCards'
 import { PromoSlot } from './PromoBanner'
+import { QuickRecharge } from './QuickRecharge'
 import { PromoCarousel } from './PromoCarousel'
 import { ServiceArt } from './ServiceArt'
 import { usePromos } from './usePromos'
@@ -111,6 +112,8 @@ export function HomeScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.paper }}
+      // The first tap on a button counts even while the keypad is up.
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: space.s8 }}
       refreshControl={
         <RefreshControl
@@ -183,6 +186,12 @@ export function HomeScreen() {
         canRecharge={can('recharge.sell')}
         onOpen={go}
       />
+
+      {can('recharge.sell') ? (
+        <QuickRecharge
+          onNext={(sale) => navigation.navigate('Sale', { id: 'recharge', ...sale })}
+        />
+      ) : null}
 
       <DueStrip due={due.data} onOpen={go} />
 

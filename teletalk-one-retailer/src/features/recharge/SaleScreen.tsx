@@ -39,7 +39,11 @@ import { findSaleSpec } from './saleSpec'
  * wizard: a two-field form behind three taps would be slower than the till it
  * replaces.
  */
-export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) {
+export function SaleScreen({
+  route,
+}: {
+  route?: { params?: { id?: string; msisdn?: string; amount?: string } }
+}) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Lang
   const { space, colors, radius } = useTheme()
@@ -58,8 +62,8 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
     if (spec) navigation.setOptions({ title: t(`item.${spec.id}`) })
   }, [navigation, spec, t])
 
-  const [msisdn, setMsisdn] = useState('')
-  const [amount, setAmount] = useState('')
+  const [msisdn, setMsisdn] = useState(route?.params?.msisdn ?? '')
+  const [amount, setAmount] = useState(route?.params?.amount ?? '')
   const [productCode, setProductCode] = useState('')
   const [queuedId, setQueuedId] = useState<string | null>(null)
 
@@ -77,7 +81,7 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
     }
     if (spec.product && !productCode) found.productCode = 'error.required'
     if (!Number.isFinite(value) || value < MIN_RECHARGE || value > MAX_RECHARGE) {
-      found.amount = 'error.rechargeRange'
+      found.amount = 'error.amountRange'
     }
     return found
   }, [spec, msisdn, productCode, value])
@@ -161,7 +165,8 @@ export function SaleScreen({ route }: { route?: { params?: { id?: string } } }) 
             error={msisdn.length > 0 && errors.msisdn ? t(errors.msisdn) : undefined}
             identifier
             maxLength={11}
-            autoFocus
+            // Arriving filled in from Home, the next thing to press is the button.
+            autoFocus={!route?.params?.msisdn}
           />
         ) : null}
 

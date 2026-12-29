@@ -31,7 +31,7 @@ Everything in the `RETAILER` capability set, and nothing else:
 | **Sales** | Recharge, flexiload, powerload, TBPS, scratch card, product sale |
 | **Stock** | SIM stock, product stock, requisition to the dealer, return, count |
 | **Money** | Commission and statement, wallet, outstanding |
-| **Reports** | Transactions, sales, target |
+| **Reports** | Transactions (search by number or reference, and by date), sales, target |
 | **Campaigns** | Campaigns, offers |
 | **Service** | Raise a complaint and track it, notifications, support |
 | **Chrome** | Home, catalogue, the outbox, profile |
@@ -67,6 +67,19 @@ cascade here, so the equivalent of the portal's stylesheet is
 `components/ui.tsx` — one place that knows what a heading, a card, a button and
 a field look like.
 
+## Camera and contacts
+
+- **Camera**: the button beside the SIM serial reads the barcode on the pack
+  (`features/scan/`). Only a serial starting with 89 is accepted, and no picture
+  is kept. Typing always works.
+- **Contacts**: quick recharge opens the phone's own contact list and reads the
+  number of the one contact chosen (`lib/contacts.ts`). Not offered on the web.
+- `app.json` blocks the microphone and write-contacts permissions that the two
+  packages would otherwise add. Both need a new native build.
+- On the web, browsers without a barcode reader load `public/zxing_reader.wasm`
+  from this app, not from a CDN. After updating `barcode-detector`, copy the new
+  file from `node_modules/zxing-wasm/dist/reader/`; a test fails until you do.
+
 ## The home screen
 
 It is the shape every banking and MFS app in this market uses — a green brand
@@ -87,6 +100,9 @@ not a customer's:
 - **The balance card** under the account strip: the float in large type beside a
   Recharge button, with commission, SIM stock and the queue below, each opening
   its own screen. They are the reason the app gets opened at all.
+- **Quick recharge** (`QuickRecharge.tsx`) takes a number and an amount, then
+  opens the recharge screen filled in. No money leaves from Home. On a phone the
+  number can come from a contact.
 - **The outstanding strip** appears only when the outlet owes something, and
   turns red only when some of it is late.
 - **The advert carousel** changes by itself every four seconds, one banner at a

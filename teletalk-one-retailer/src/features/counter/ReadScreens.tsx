@@ -18,20 +18,31 @@ import {
 } from '../../components/ui'
 import { useTheme } from '../../theme/ThemeProvider'
 import { DemoData } from '../demo/DemoData'
-import { SEARCH_DEMO } from '../demo/demoValues'
+import { LEDGER_DEMO, SEARCH_DEMO } from '../demo/demoValues'
 import {
   formatDate,
   formatMoney,
   formatQuantity,
   formatRelativeDay,
   maskMsisdn,
+  toLatinDigits,
   type Lang,
 } from '../../i18n/format'
 import { useResource, type Resource } from '../../lib/useResource'
 import { errorKey } from '../../lib/http'
 import { useSession } from '../auth/AuthProvider'
 import { useOutbox } from '../outbox/OutboxBanner'
-import { applyFilter, mergeLedger, queuedAsLedger, type LedgerFilter } from './ledger'
+import {
+  applyFilter,
+  dayError,
+  inRange,
+  mergeLedger,
+  queuedAsLedger,
+  searchLedger,
+  spanRange,
+  type LedgerFilter,
+  type LedgerSpan,
+} from './ledger'
 import * as api from './counterApi'
 import type { Period, StockType } from './counterTypes'
 
@@ -131,18 +142,75 @@ export function StockScreen({ route }: { route?: { params?: { id?: StockType } }
 
 /* ------------------------------ transactions ------------------------------ */
 
+const SPANS: LedgerSpan[] = ['any', 'today', 'week', 'month', 'custom']
+
+/** A typed day in Latin digits. Hyphens stay: they are part of the date. */
+const formatDay = (raw: string) => toLatinDigits(raw).trim()
+
+function FilterChip({
+  label,
+  on,
+  onPress,
+  tab,
+}: {
+  label: string
+  on: boolean
+  onPress: () => void
+  tab?: boolean
+}) {
+  const { space, colors, radius } = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={tab ? 'tab' : 'radio'}
+      accessibilityLabel={label}
+      accessibilityState={tab ? { selected: on } : { checked: on }}
+      style={{
+        minHeight: 40,
+        justifyContent: 'center',
+        paddingHorizontal: space.s4,
+        borderRadius: radius.pill,
+        backgroundColor: on ? colors.brand : colors.surface,
+        borderWidth: 1,
+        borderColor: on ? colors.brand : colors.ruleControl,
+      }}
+    >
+      <Text variant="small" weight="600" tone={on ? 'brandInk' : 'ink'}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
 export function TransactionsScreen() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Lang
-  const { space, colors, radius } = useTheme()
+  const { space } = useTheme()
   const [filter, setFilter] = useState<LedgerFilter>('all')
+  const [query, setQuery] = useState('')
+  const [span, setSpan] = useState<LedgerSpan>('any')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const ledger = useResource('ledger', (signal) => api.getLedger(signal))
   const queued = useOutbox()
 
   // The queue is merged into the server's list rather than shown beside it. A
   // retailer asking "did that recharge go through" wants one list in time
   // order; two lists is a question about our architecture, not about theirs.
-  const filtered = applyFilter(mergeLedger(ledger.data ?? [], queuedAsLedger(queued)), filter)
+  const custom = { from: formatDay(from), to: formatDay(to) }
+  const fromError = dayError(custom.from)
+  const toError =
+    dayError(custom.to) ??
+    (!fromError && custom.from && custom.to && custom.to < custom.from ? 'error.dateOrder' : null)
+  // Half a typed date is not a filter yet. Narrowing by it would empty the
+  // list on every keystroke.
+  const range = spanRange(span, {
+    from: fromError ? undefined : custom.from,
+    to: toError ? undefined : custom.to,
+  })
+  const all = mergeLedger(ledger.data ?? [], queuedAsLedger(queued))
+  const filtered = inRange(searchLedger(applyFilter(all, filter), query), range)
+  const narrowed = query.trim() !== '' || span !== 'any'
 
   const FILTERS: LedgerFilter[] = ['all', 'activation', 'recharge', 'attention']
   const labelFor: Record<LedgerFilter, string> = {
@@ -159,32 +227,80 @@ export function TransactionsScreen() {
         {t('ledger.lede')}
       </Text>
 
+      <DemoData options={LEDGER_DEMO} onPick={setQuery} />
+      <Field
+        label={t('ledger.search')}
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('ledger.searchHint')}
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={40}
+        returnKeyType="search"
+      />
+
+      <View style={{ gap: space.s2 }}>
+        <Text variant="small" tone="soft" weight="600">
+          {t('ledger.dates')}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 }}>
+          {SPANS.map((id) => (
+            <FilterChip
+              key={id}
+              label={t(`ledger.span.${id}`)}
+              on={span === id}
+              onPress={() => setSpan(id)}
+            />
+          ))}
+        </View>
+        {span === 'custom' ? (
+          <View style={{ gap: space.s3 }}>
+            <Field
+              label={t('ledger.from')}
+              value={from}
+              onChangeText={setFrom}
+              error={from.length >= 10 && fromError ? t(fromError) : undefined}
+              identifier
+              keyboardType="numbers-and-punctuation"
+              placeholder="YYYY-MM-DD"
+              maxLength={10}
+            />
+            <Field
+              label={t('ledger.to')}
+              value={to}
+              onChangeText={setTo}
+              error={to.length >= 10 && toError ? t(toError) : undefined}
+              identifier
+              keyboardType="numbers-and-punctuation"
+              placeholder="YYYY-MM-DD"
+              maxLength={10}
+            />
+          </View>
+        ) : null}
+      </View>
+
       <View
         style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 }}
         accessibilityRole="tablist"
       >
         {FILTERS.map((id) => (
-          <Pressable
+          <FilterChip
             key={id}
+            tab
+            label={labelFor[id]}
+            on={filter === id}
             onPress={() => setFilter(id)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: filter === id }}
-            style={{
-              minHeight: 40,
-              justifyContent: 'center',
-              paddingHorizontal: space.s4,
-              borderRadius: radius.pill,
-              backgroundColor: filter === id ? colors.brand : colors.surface,
-              borderWidth: 1,
-              borderColor: filter === id ? colors.brand : colors.ruleControl,
-            }}
-          >
-            <Text variant="small" weight="600" tone={filter === id ? 'brandInk' : 'ink'}>
-              {labelFor[id]}
-            </Text>
-          </Pressable>
+          />
         ))}
       </View>
+
+      {narrowed && filtered.length > 0 ? (
+        <View accessibilityLiveRegion="polite">
+          <Text variant="caption" tone="muted">
+            {t('ledger.found', { count: filtered.length })}
+          </Text>
+        </View>
+      ) : null}
 
       {filtered.length === 0 ? (
         <EmptyState icon="list" title={t('ledger.emptyTitle')} body={t('ledger.emptyBody')} />

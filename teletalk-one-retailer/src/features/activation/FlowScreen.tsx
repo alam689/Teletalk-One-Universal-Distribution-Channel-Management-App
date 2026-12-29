@@ -24,6 +24,7 @@ import { useResource } from '../../lib/useResource'
 import { errorKey } from '../../lib/http'
 import { useSession } from '../auth/AuthProvider'
 import { DemoData } from '../demo/DemoData'
+import { ScanSimButton } from '../scan/SimScanner'
 import { flowDemo } from '../demo/demoValues'
 import { useWizard } from '../wizard/useWizard'
 import type { FieldErrors, StepContext, WizardStep } from '../wizard/types'
@@ -378,6 +379,7 @@ function SimStep({ ctx, spec, catalogue }: { ctx: Ctx; spec: FlowSpec; catalogue
         identifier
         maxLength={20}
         autoFocus
+        suffix={<ScanSimButton onScan={(simSerial) => ctx.update({ simSerial })} />}
       />
       {spec.kind === 'activation' ? (
         <>

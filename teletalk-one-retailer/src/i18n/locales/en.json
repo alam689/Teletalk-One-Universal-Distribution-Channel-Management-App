@@ -111,6 +111,7 @@
     "noReason": "No reason chosen",
     "countMatches": "Everything matches",
     "countDiffers": "Does not match",
+    "byReference": "By reference",
     "laterNote": "Clock icon: accepted here, then refused by the server. See the result in Waiting to send."
   },
   "promo": {
@@ -384,6 +385,20 @@
       "planMigration": "Plan migration",
       "recharge": "Recharge",
       "productSell": "Product sale"
+    },
+    "search": "Find a transaction",
+    "searchHint": "Customer number or reference",
+    "dates": "Dates",
+    "from": "From",
+    "to": "To",
+    "found_one": "{{count, qty}} transaction",
+    "found_other": "{{count, qty}} transactions",
+    "span": {
+      "any": "Any time",
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days",
+      "custom": "Choose dates"
     }
   },
   "stock": {
@@ -734,7 +749,9 @@
     "patternTooShort": "Enter at least 2 digits.",
     "numberNotFound": "That number was not found.",
     "numberTaken": "Somebody else took that number just now. Pick another.",
-    "nidNotVerified": "Verify the NID against the Election Commission record first."
+    "nidNotVerified": "Verify the NID against the Election Commission record first.",
+    "dateInvalid": "Write the date as 2026-12-31.",
+    "dateOrder": "This is before the first date."
   },
   "req": {
     "ledeRaise": "Raise a product requisition, and see where each one has got to.",
@@ -874,5 +891,25 @@
     "campaign": "Campaigns & offers",
     "service": "Service & support",
     "channel": "Channel management"
+  },
+  "quick": {
+    "title": "Quick recharge",
+    "next": "Next",
+    "contacts": "Choose from contacts",
+    "contactsFailed": "Could not open your contacts. Type the number instead.",
+    "noNumber": "That contact has no mobile number."
+  },
+  "scan": {
+    "open": "Scan the SIM barcode",
+    "title": "Scan the SIM barcode",
+    "aim": "Hold the barcode on the SIM pack inside the frame.",
+    "wrong": "That is not a SIM serial. Look for the number starting with 89.",
+    "torch": "Light",
+    "close": "Close",
+    "permission": "Teletalk One needs the camera to read the barcode. No picture is kept.",
+    "allow": "Allow camera",
+    "settings": "Open settings",
+    "denied": "The camera is blocked for this app. Allow it in settings, or type the number.",
+    "failed": "The camera could not start. Type the number instead."
   }
 }
