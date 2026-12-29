@@ -882,13 +882,13 @@ export function SupportScreen() {
           label={t('support.channelDesk')}
           icon="person"
           variant="secondary"
-          onPress={() => void Linking.openURL('tel:+8801550000121')}
+          onPress={() => void Linking.openURL('tel:01500121121')}
         />
         <Button
           label={t('support.email')}
           icon="ticket"
           variant="secondary"
-          onPress={() => void Linking.openURL('mailto:channel.support@teletalk.com.bd')}
+          onPress={() => void Linking.openURL('mailto:sd.support@teletalk.com.bd')}
         />
       </Card>
 
