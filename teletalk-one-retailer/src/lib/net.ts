@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo'
 import { useSyncExternalStore } from 'react'
+import { Platform } from 'react-native'
 
 /**
  * Connectivity, as one fact the whole app reads.
@@ -23,6 +24,13 @@ function set(next: boolean): void {
   if (next === online) return
   online = next
   for (const fn of listeners) fn()
+}
+
+// On the web NetInfo probes `/` and wants a 200. GitHub Pages serves this app
+// from a sub-path and answers 404 at the root, which read as offline for good
+// and left every queued transaction waiting. Probe the app's own address.
+if (Platform.OS === 'web') {
+  NetInfo.configure({ reachabilityUrl: `${process.env.EXPO_PUBLIC_BASE_URL ?? ''}/` })
 }
 
 NetInfo.addEventListener((state) => {
