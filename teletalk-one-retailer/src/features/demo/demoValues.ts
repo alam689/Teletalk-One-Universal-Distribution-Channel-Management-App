@@ -1,4 +1,5 @@
 import type { TransactionKind, FlowData } from '../activation/activationTypes'
+import type { LedgerEntry } from '../counter/counterTypes'
 import type { StepKind } from '../activation/flowSpec'
 import type { SaleSpec } from '../recharge/saleSpec'
 
@@ -215,11 +216,16 @@ export const SEARCH_DEMO: DemoOption<string>[] = [
   search('demo.tooShort', '01512', 'fail'),
 ]
 
-export const LEDGER_DEMO: DemoOption<string>[] = [
-  search('demo.byNumber', DEMO_MSISDN),
-  search('demo.byReference', 'RCH20268839'),
-  search('demo.noMatch', '01599999999'),
-]
+/** Taken from the list on screen: every account has its own transactions. */
+export const ledgerDemo = (rows: LedgerEntry[]): DemoOption<string>[] => {
+  const recharge = rows.find((r) => r.kind === 'recharge' && !r.local)
+  return [
+    ...(recharge
+      ? [search('demo.byNumber', recharge.msisdn), search('demo.byReference', recharge.id)]
+      : []),
+    search('demo.noMatch', '01599999999'),
+  ]
+}
 
 /** Digits to look for in the number pool. */
 export const NUMBER_DEMO: DemoOption<string>[] = [

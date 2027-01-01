@@ -3,6 +3,7 @@ import { ApiError } from '../../lib/http'
 import { signedInPos } from '../auth/authMock'
 import { commissionFiguresFor } from './commissionFigures'
 import { salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
+import { duesFor, ledgerFor } from './outletRecords'
 import type {
   Campaign,
   CommissionStatement,
@@ -10,7 +11,6 @@ import type {
   CustomerRecord,
   Offer,
   Outstanding,
-  OutstandingItem,
   LedgerEntry,
   NotificationItem,
   Period,
@@ -184,35 +184,7 @@ export async function getCommissionStatement(): Promise<CommissionStatement> {
 
 export async function getOutstanding(): Promise<Outstanding> {
   await delay(550)
-  const items: OutstandingItem[] = [
-    {
-      id: 'ERP-INV-2026-3341',
-      what: { bn: 'ইআরপি ইনভয়েস — অগ্নি ৮০০', en: 'ERP invoice — Agni 800' },
-      amount: 128_000,
-      dueOn: daysAgo(-6, 10),
-      overdueDays: 0,
-    },
-    {
-      id: 'ERP-INV-2026-3298',
-      what: { bn: 'ইআরপি ইনভয়েস — আপন ও বর্ণমালা', en: 'ERP invoice — Apon & Bornomala' },
-      amount: 88_000,
-      dueOn: daysAgo(3, 10),
-      overdueDays: 3,
-    },
-    {
-      id: 'ADJ-2026-0119',
-      what: { bn: 'পিওএসএম সমন্বয়', en: 'POSM adjustment' },
-      amount: 4_500,
-      dueOn: daysAgo(21, 10),
-      overdueDays: 21,
-    },
-  ]
-  return {
-    total: items.reduce((sum, i) => sum + i.amount, 0),
-    overdue: items.filter((i) => i.overdueDays > 0).reduce((sum, i) => sum + i.amount, 0),
-    creditLimit: 300_000,
-    items,
-  }
+  return duesFor(signedInPos())
 }
 
 /* -------------------------------- target -------------------------------- */
@@ -332,86 +304,9 @@ export async function getOffers(): Promise<Offer[]> {
 
 /* ------------------------------- ledger --------------------------------- */
 
-const LEDGER: LedgerEntry[] = [
-  {
-    id: 'ACT20268841',
-    kind: 'activation',
-    msisdn: '01512345678',
-    amount: 200,
-    at: daysAgo(0, 12, 40),
-    state: 'settled',
-  },
-  {
-    id: 'RCH20268840',
-    kind: 'recharge',
-    msisdn: '01512345678',
-    amount: 50,
-    at: daysAgo(0, 12, 42),
-    state: 'settled',
-  },
-  {
-    id: 'RCH20268839',
-    kind: 'recharge',
-    msisdn: '01718004411',
-    amount: 200,
-    at: daysAgo(0, 10, 15),
-    state: 'settled',
-  },
-  {
-    id: 'REP20268836',
-    kind: 'replacement',
-    msisdn: '01555010101',
-    at: daysAgo(0, 9, 5),
-    state: 'failed',
-    note: {
-      bn: 'আঙুলের ছাপ মেলেনি। বিভিএস ডিভাইসে আবার ছাপ নিন।',
-      en: 'The fingerprint did not match. Capture it again on the BVS device.',
-    },
-  },
-  {
-    id: 'MNP20268830',
-    kind: 'portIn',
-    msisdn: '01711223344',
-    at: daysAgo(1, 16, 30),
-    state: 'pending',
-    note: {
-      bn: 'দাতা অপারেটরের অনুমোদনের অপেক্ষায়।',
-      en: 'Awaiting the donor operator’s clearance.',
-    },
-  },
-  {
-    id: 'RCH20268829',
-    kind: 'recharge',
-    msisdn: '01912004455',
-    amount: 100,
-    at: daysAgo(1, 14, 2),
-    state: 'reversed',
-    note: {
-      bn: 'গ্রাহকের অনুরোধে ফেরত দেওয়া হয়েছে।',
-      en: 'Reversed at the customer’s request.',
-    },
-  },
-  {
-    id: 'ACT20268820',
-    kind: 'activation',
-    msisdn: '01566778899',
-    amount: 250,
-    at: daysAgo(2, 11, 12),
-    state: 'settled',
-  },
-  {
-    id: 'PRD20268812',
-    kind: 'productSell',
-    msisdn: '01512345678',
-    amount: 500,
-    at: daysAgo(3, 15, 48),
-    state: 'settled',
-  },
-]
-
 export async function getLedger(): Promise<LedgerEntry[]> {
   await delay(700)
-  return LEDGER
+  return ledgerFor(signedInPos())
 }
 
 /* -------------------------------- sales --------------------------------- */

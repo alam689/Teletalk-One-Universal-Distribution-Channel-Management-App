@@ -18,7 +18,7 @@ import {
 } from '../../components/ui'
 import { useTheme } from '../../theme/ThemeProvider'
 import { DemoData } from '../demo/DemoData'
-import { LEDGER_DEMO, SEARCH_DEMO } from '../demo/demoValues'
+import { ledgerDemo, SEARCH_DEMO } from '../demo/demoValues'
 import {
   formatDate,
   formatMoney,
@@ -227,7 +227,7 @@ export function TransactionsScreen() {
         {t('ledger.lede')}
       </Text>
 
-      <DemoData options={LEDGER_DEMO} onPick={setQuery} />
+      <DemoData options={ledgerDemo(ledger.data ?? [])} onPick={setQuery} />
       <Field
         label={t('ledger.search')}
         value={query}
