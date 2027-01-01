@@ -1,9 +1,16 @@
 import { expect, it } from 'vitest'
 import type { OutboxEntry } from '../../lib/outbox'
-import { getRetailers, handleChannelMutation } from '../channel/channelMock'
+import {
+  getFieldVisits,
+  getGeofences,
+  getPosmAudits,
+  getProvisions,
+  getRetailers,
+  handleChannelMutation,
+} from '../channel/channelMock'
 import { stockCountsFor, stockNotice } from '../counter/counterMock'
 import { notificationsFor } from '../counter/notificationFigures'
-import { duesFor } from '../counter/outletRecords'
+import { duesFor, recordSale } from '../counter/outletRecords'
 import { liveFiguresFor } from '../ops/liveFigures'
 import { walletFor } from '../ops/moneyFigures'
 import { handleOpsMutation } from '../ops/opsMock'
@@ -151,4 +158,86 @@ it('names a warehouse line as low once it is', async () => {
     }),
   )
   expect(text()).toContain('Agni, Bornomala and Apon are below')
+})
+
+it('tells each desk about an order only while it is there', async () => {
+  const about = (pos: string) =>
+    notificationsFor(pos, stockNotice(pos))
+      .map((n) => n.body.en)
+      .join()
+  expect(about('30030001')).toContain('LR-2026-0103')
+  await act('LR-2026-0103', 'verifyDeposit', '30030001')
+  expect(about('30030001')).not.toContain('LR-2026-0103')
+  expect(about('30050001')).toContain('The deposit for LR-2026-0103 is verified')
+
+  await act('LR-2026-0103', 'invoice', '30050001', { invoiceNumber: 'ERP-INV-2026-3401' })
+  expect(about('30050001')).not.toContain('LR-2026-0103')
+  expect(about('30070001')).toContain('ERP-INV-2026-3401 is waiting')
+
+  expect(about('30070001')).toContain('ERP-INV-2026-3341 is waiting')
+  await act('LR-2026-0105', 'assure', '30070001')
+  expect(about('30070001')).not.toContain('ERP-INV-2026-3341')
+}, 10_000)
+
+it('gives each new retailer its own code, and can visit, audit and fence it', async () => {
+  const onboard = async (n: number) =>
+    (await handleChannelMutation(
+      entry('/retailers', {
+        nameBn: `দোকান ${n}`,
+        nameEn: `Shop ${n}`,
+        ownerNameBn: `মালিক ${n}`,
+        ownerNameEn: `Owner ${n}`,
+        territory: 'Mirpur',
+      }),
+    )) as { posCode: string }
+  const [a, b] = [await onboard(1), await onboard(2)]
+  expect(a.posCode).toMatch(/^\d{8}$/)
+  expect(b.posCode).not.toBe(a.posCode)
+  await handleChannelMutation(
+    entry('/retailers/provision', {
+      posCode: a.posCode,
+      bvsId: 'BVS-1',
+      bvsEnabled: true,
+      dmsEnabled: true,
+    }),
+  )
+  const set = (await getProvisions()).filter((p) => p.bvsId === 'BVS-1')
+  expect(set.map((p) => p.posCode)).toEqual([a.posCode])
+
+  const place = { lat: 23.8, lng: 90.37 }
+  for (const posCode of [a.posCode, '20060833']) {
+    await handleChannelMutation(entry('/geofences', { posCode, ...place, radiusMetres: 200 }))
+    await handleChannelMutation(
+      entry('/field-visits', {
+        posCode,
+        purpose: 'routine',
+        location: { ...place, accuracy: 9 },
+      }),
+    )
+    await handleChannelMutation(entry('/posm', { posCode, present: ['poster'] }))
+    expect((await getFieldVisits())[0]).toMatchObject({ posCode, distanceMetres: 0 })
+    expect((await getPosmAudits())[0].posCode).toBe(posCode)
+    expect((await getGeofences()).filter((f) => f.posCode === posCode)).toHaveLength(1)
+  }
+  await expect(
+    handleChannelMutation(entry('/field-visits', { posCode: '29999999', purpose: 'routine' })),
+  ).rejects.toMatchObject({ detail: 'outletNotFound' })
+}, 30_000)
+
+it('shows a retailer active as of its last sale', async () => {
+  const shown = async (pos: string) =>
+    (await getRetailers()).find((r) => r.posCode === pos)?.lastActiveOn
+  const [other, before] = [await shown('20060801'), await shown('20060794')]
+  const at = new Date().toISOString()
+  recordSale('20060794', {
+    id: 'S-1',
+    kind: 'recharge',
+    msisdn: '01512345678',
+    amount: 50,
+    at,
+    state: 'settled',
+  })
+  expect(before).not.toBe(at)
+  expect(await shown('20060794')).toBe(at)
+  expect(await shown('20060801')).toBe(other)
 })

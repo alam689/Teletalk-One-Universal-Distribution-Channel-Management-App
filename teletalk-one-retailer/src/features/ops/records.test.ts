@@ -1,4 +1,4 @@
-import { __resetActivationMock, sendMock } from '../activation/activationMock'
+import { __resetActivationMock, checkNid, sendMock } from '../activation/activationMock'
 import { searchCustomers, stockNotice } from '../counter/counterMock'
 import { notificationsFor } from '../counter/notificationFigures'
 import { duesFor, recordCollection } from '../counter/outletRecords'
@@ -14,7 +14,13 @@ const entry = (path: string, body: object) =>
   ({ id: `record-${n++}`, path, body }) as OutboxEntry
 const notices = (pos: string) => notificationsFor(pos, stockNotice(pos))
 const pay = (from: string, amount: number) =>
-  recordCollection({ id: `C-${n++}`, from, by: '30020001', amount, at: new Date().toISOString() })
+  recordCollection({
+    id: `C-${n++}`,
+    from,
+    by: '30020001',
+    amount,
+    at: new Date().toISOString(),
+  })
 
 beforeEach(() => {
   __resetActivationMock()
@@ -55,7 +61,12 @@ it('adds a recharge and a plan change to a customer already known', async () => 
   expect([before.balance, before.rechargeLast30Days]).toEqual([47.5, 640])
 
   await sendMock(
-    entry('/transactions/recharge', { posCode: RETAILER, msisdn, amount: 200, channel: 'sell' }),
+    entry('/transactions/recharge', {
+      posCode: RETAILER,
+      msisdn,
+      amount: 200,
+      channel: 'sell',
+    }),
   )
   await sendMock(entry('/transactions', { kind: 'planMigration', msisdn, productCode: 'APON' }))
   const after = await getCustomerProfile(msisdn)
@@ -65,6 +76,25 @@ it('adds a recharge and a plan change to a customer already known', async () => 
   // A customer on record is shown as themselves.
   expect((await getCustomerProfile('01566778899')).name.en).toBe('Md. Saiful Islam')
 })
+
+it('counts a new SIM on its NID, and stops at the limit', async () => {
+  const activate = (nid: string, simSerial: string) =>
+    sendMock(
+      entry('/transactions', {
+        kind: 'activation',
+        simSerial,
+        productCode: 'AGNI',
+        esaf: { name: { bn: 'করিম', en: 'Karim' }, nid },
+      }),
+    )
+  const before = (await checkNid('1990123456', '')).simsOnNid
+  await activate('1990123456', '8988015123456780125')
+  expect((await checkNid('1990123456', '')).simsOnNid).toBe(before + 1)
+
+  expect((await checkNid('1990127777', '')).simsOnNid).toBe(14)
+  await activate('1990127777', '8988015123456780126')
+  await expect(checkNid('1990127777', '')).rejects.toMatchObject({ detail: 'nidSimLimit' })
+}, 15_000)
 
 it('stops saying a SIM is low once there is more of it', async () => {
   const low = () =>

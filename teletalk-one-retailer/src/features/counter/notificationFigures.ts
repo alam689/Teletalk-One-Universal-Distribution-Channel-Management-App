@@ -2,6 +2,7 @@ import { formatMoney, formatQuantity } from '../../i18n/format'
 import { findAccount } from '../auth/demoAccounts'
 import { CAPABILITIES_BY_ROLE } from '../auth/roles'
 import type { Bilingual, Role } from '../auth/authTypes'
+import { ordersAt } from './orderNotices'
 import { commissionFiguresFor } from './commissionFigures'
 import type { NotificationItem } from './counterTypes'
 import { duesFor, OUTLET_POS } from './outletRecords'
@@ -136,18 +137,19 @@ const routeDues = (): Note[] => {
 
 const STAFF: Partial<Record<Role, (stock: StockNotice) => Note[]>> = {
   sr: () => routeDues(),
-  fieldOfficer: () => [
-    note(
-      'deposit-slip',
-      daysAgo(1, 16),
-      'info',
-      ['জমা স্লিপ এসেছে', 'Deposit slip received'],
-      [
-        'মেসার্স হক এন্টারপ্রাইজ LR-2026-0103 এর জমা স্লিপ দিয়েছে।',
-        'M/S Haque Enterprise attached the deposit slip for LR-2026-0103.',
-      ],
+  fieldOfficer: () =>
+    ordersAt('depositRaised').map(({ id, dealerName, at }) =>
+      note(
+        `deposit-slip-${id}`,
+        at ?? daysAgo(1, 16),
+        'info',
+        ['জমা স্লিপ এসেছে', 'Deposit slip received'],
+        [
+          `${dealerName.bn} ${id} এর জমা স্লিপ দিয়েছে।`,
+          `${dealerName.en} attached the deposit slip for ${id}.`,
+        ],
+      ),
     ),
-  ],
   zonal: (stock) => [
     ...warehouseLow(
       'zonal-low',
@@ -156,29 +158,32 @@ const STAFF: Partial<Record<Role, (stock: StockNotice) => Note[]>> = {
     ),
     ...overdueEverywhere(),
   ],
-  invoiceOfficer: () => [
-    note(
-      'deposit-verified',
-      daysAgo(1, 11),
-      'info',
-      ['জমা যাচাই হয়েছে', 'Deposit verified'],
-      [
-        'LR-2026-0104 এর জমা যাচাই হয়েছে। এখন ইনভয়েস করা যাবে।',
-        'The deposit for LR-2026-0104 is verified. It can be invoiced now.',
-      ],
+  invoiceOfficer: () =>
+    ordersAt('depositVerified').map(({ id, at }) =>
+      note(
+        `deposit-verified-${id}`,
+        at ?? daysAgo(1, 11),
+        'info',
+        ['জমা যাচাই হয়েছে', 'Deposit verified'],
+        [
+          `${id} এর জমা যাচাই হয়েছে। এখন ইনভয়েস করা যাবে।`,
+          `The deposit for ${id} is verified. It can be invoiced now.`,
+        ],
+      ),
     ),
-  ],
   inventoryOfficer: (stock) => centralStockLow(stock),
   revenueAssurance: () => [
-    note(
-      'invoice',
-      daysAgo(1, 16),
-      'info',
-      ['নতুন ইনভয়েস', 'New invoice'],
-      [
-        'ERP-INV-2026-3341 আপনার যাচাইয়ের অপেক্ষায়।',
-        'ERP-INV-2026-3341 is waiting for your check.',
-      ],
+    ...ordersAt('invoiced').map(({ id, invoiceNumber = id, at }) =>
+      note(
+        `invoice-${id}`,
+        at ?? daysAgo(1, 16),
+        'info',
+        ['নতুন ইনভয়েস', 'New invoice'],
+        [
+          `${invoiceNumber} আপনার যাচাইয়ের অপেক্ষায়।`,
+          `${invoiceNumber} is waiting for your check.`,
+        ],
+      ),
     ),
     ...overdueEverywhere(),
   ],

@@ -60,6 +60,10 @@ export const findCustomer = (msisdn: string): CustomerRecord | undefined =>
 export const customersMatching = (query: string): CustomerRecord[] =>
   all().filter((c) => c.msisdn === query || c.nid === query)
 
+/** SIMs activated on an NID since the app was opened. */
+export const newSimsOn = (nid: string): number =>
+  added.filter((a) => a.nid === nid && !CUSTOMERS.some((c) => c.msisdn === a.msisdn)).length
+
 /** Test hook — resets module state between cases. */
 export function __resetCustomers(): void {
   added = []

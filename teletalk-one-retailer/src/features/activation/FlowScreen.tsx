@@ -39,7 +39,13 @@ import {
   validateRecharge,
   validateSimSelection,
 } from './esafValidation'
-import { EMPTY_FLOW_DATA, toEsafRequest, type FlowData, type Product } from './activationTypes'
+import {
+  EMPTY_FLOW_DATA,
+  NID_SIM_LIMIT,
+  toEsafRequest,
+  type FlowData,
+  type Product,
+} from './activationTypes'
 
 /**
  * Every SIM transaction: activation, replacement, port-in, port-out, ownership
@@ -529,7 +535,7 @@ function IdentityStep({ ctx }: { ctx: Ctx }) {
             <Banner
               tone="warn"
               icon="alert"
-              text={t('esaf.simLimitWarning', { count: ctx.data.simsOnNid })}
+              text={t('esaf.simLimitWarning', { count: ctx.data.simsOnNid, limit: NID_SIM_LIMIT })}
             />
           ) : null}
         </>

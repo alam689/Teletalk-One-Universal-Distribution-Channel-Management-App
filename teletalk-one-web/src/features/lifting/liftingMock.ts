@@ -5,6 +5,7 @@ import { findAccount } from '../auth/demoAccounts'
 import { formatQuantity } from '../../i18n/format'
 import { latestVisitTo } from '../channel/channelMock'
 import { heldBy, takeStock } from '../counter/counterMock'
+import { __resetOrderNotices, orderMoved } from '../counter/orderNotices'
 import {
   __resetPromises,
   KEEPER,
@@ -57,7 +58,8 @@ const daysAgo = (n: number, hour = 11, minute = 5): string => {
   const d = new Date()
   d.setDate(d.getDate() - n)
   d.setHours(hour, minute, 0, 0)
-  return d.toISOString()
+  // Nothing in the demo has happened later than now.
+  return (n === 0 && d.getTime() > Date.now() ? new Date() : d).toISOString()
 }
 
 export interface LiftingProduct {
@@ -478,6 +480,7 @@ function apply(body: LiftingActionRequest & ActorPayload): LiftingRequest {
     next.value = requestValue(next)
   }
   shift(current, next, body)
+  orderMoved({ ...next, at: event.at })
 
   requests = requests.map((r) => (r.id === next.id ? next : r))
   return next
@@ -655,6 +658,7 @@ function allocate(body: NewSrAllocation): SrAllocation {
 export function __resetLiftingMock(): void {
   keptAt.clear()
   __resetPromises()
+  __resetOrderNotices()
   requests = seedAll()
   settled.clear()
   allocationSequence = 40

@@ -2,7 +2,12 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { outletsSeenBy } from '../counter/commissionFigures'
-import { __resetCustomers, findCustomer, recordCustomer } from '../counter/customerRecords'
+import {
+  __resetCustomers,
+  findCustomer,
+  newSimsOn,
+  recordCustomer,
+} from '../counter/customerRecords'
 import { PRODUCT_BATCHES, stockCountsFor, takeStock } from '../counter/counterMock'
 import {
   __resetSales,
@@ -98,8 +103,10 @@ export async function checkNid(nid: string, dateOfBirth: string): Promise<NidRec
   const record: NidRecord = {
     ...BASE_RECORD,
     nid,
-    simsOnNid: nid.endsWith('7777') ? NID_SIM_LIMIT - 1 : BASE_RECORD.simsOnNid,
+    simsOnNid:
+      (nid.endsWith('7777') ? NID_SIM_LIMIT - 1 : BASE_RECORD.simsOnNid) + newSimsOn(nid),
   }
+  if (record.simsOnNid >= NID_SIM_LIMIT) throw new ApiError('conflict', 409, 'nidSimLimit')
 
   // The date of birth is the second factor on the lookup — an NID number alone
   // must not return a citizen's full record.

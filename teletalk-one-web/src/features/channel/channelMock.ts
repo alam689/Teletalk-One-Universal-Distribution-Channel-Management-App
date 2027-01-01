@@ -3,7 +3,7 @@ import type { OutboxEntry } from '../../lib/outbox'
 import { distanceMetres } from '../../lib/geo'
 import { findAccount } from '../auth/demoAccounts'
 import { stockCountsFor } from '../counter/counterMock'
-import { nameOf } from '../counter/outletRecords'
+import { nameOf, OUTLET_POS, soldSince } from '../counter/outletRecords'
 import { movedSince } from '../counter/stockMoves'
 import type {
   ChannelUser,
@@ -30,7 +30,8 @@ const daysAgo = (n: number, hour = 11): string => {
   const d = new Date()
   d.setDate(d.getDate() - n)
   d.setHours(hour, 45, 0, 0)
-  return d.toISOString()
+  // Nothing in the demo has happened later than now.
+  return (n === 0 && d.getTime() > Date.now() ? new Date() : d).toISOString()
 }
 const minutesAgo = (m: number): string => new Date(Date.now() - m * 60_000).toISOString()
 
@@ -120,19 +121,36 @@ function simsAt(retailer: RetailerSummary): number {
   )
 }
 
-export async function getRetailers(): Promise<RetailerSummary[]> {
-  await delay(650)
-  return retailers.map((r) => ({ ...r, simStock: simsAt(r) }))
+/** Selling something is being active. Only outlets with an account sell here. */
+function lastActiveAt({ posCode, lastActiveOn }: RetailerSummary): string | undefined {
+  const sale = OUTLET_POS.includes(posCode) ? soldSince(posCode)[0] : undefined
+  return sale?.at ?? lastActiveOn
 }
 
-let retailerSequence = 840
+/** Any outlet on the list, not only those with a registered location. */
+function outletAt(posCode: string): { posCode: string; name: RetailerSummary['name'] } {
+  const outlet = [...OUTLETS, ...retailers].find((o) => o.posCode === posCode)
+  if (!outlet) throw new ApiError('notFound', 404, 'outletNotFound')
+  return outlet
+}
+
+export async function getRetailers(): Promise<RetailerSummary[]> {
+  await delay(650)
+  return retailers.map((r) => ({
+    ...r,
+    simStock: simsAt(r),
+    lastActiveOn: lastActiveAt(r),
+  }))
+}
+
+let retailerSequence = 20060840
 
 function onboardRetailer(body: NewRetailer): RetailerSummary {
   if (retailers.some((r) => r.ownerName.en === body.ownerNameEn.trim())) {
     throw new ApiError('conflict', 409, 'retailerDuplicate')
   }
   const created: RetailerSummary = {
-    posCode: `200608${retailerSequence++}`.slice(0, 8),
+    posCode: String(retailerSequence++),
     name: { bn: body.nameBn.trim(), en: body.nameEn.trim() },
     ownerName: { bn: body.ownerNameBn.trim(), en: body.ownerNameEn.trim() },
     territory: { bn: body.territory, en: body.territory },
@@ -384,8 +402,9 @@ export async function getFieldVisits(): Promise<FieldVisit[]> {
 }
 
 function logVisit(body: NewFieldVisit): FieldVisit {
-  const outlet = OUTLETS.find((o) => o.posCode === body.posCode)
-  if (!outlet) throw new ApiError('notFound', 404, 'outletNotFound')
+  const outlet = outletAt(body.posCode)
+  // A new outlet has no location until its fence is set.
+  const place = [...OUTLETS, ...fences].find((o) => o.posCode === body.posCode)
 
   const created: FieldVisit = {
     id: `FV-2026-${String(visitSequence++).padStart(4, '0')}`,
@@ -395,7 +414,7 @@ function logVisit(body: NewFieldVisit): FieldVisit {
     purpose: body.purpose,
     note: body.note,
     location: body.location,
-    distanceMetres: body.location ? distanceMetres(body.location, outlet) : undefined,
+    distanceMetres: body.location && place ? distanceMetres(body.location, place) : undefined,
   }
   visits = [created, ...visits]
   return created
@@ -438,8 +457,7 @@ export async function getPosmAudits(): Promise<PosmAudit[]> {
 }
 
 function recordAudit(body: NewPosmAudit): PosmAudit {
-  const outlet = OUTLETS.find((o) => o.posCode === body.posCode)
-  if (!outlet) throw new ApiError('notFound', 404, 'outletNotFound')
+  const outlet = outletAt(body.posCode)
   const created: PosmAudit = {
     id: `PSM-2026-${String(posmSequence++).padStart(4, '0')}`,
     posCode: outlet.posCode,
@@ -470,14 +488,19 @@ export async function getGeofences(): Promise<Geofence[]> {
 }
 
 function updateGeofence(body: GeofenceUpdate): Geofence {
-  const current = fences.find((f) => f.posCode === body.posCode)
-  if (!current) throw new ApiError('notFound', 404, 'outletNotFound')
+  const outlet = outletAt(body.posCode)
   // A fence wide enough to cover the next thana is not a control.
   if (body.radiusMetres < 50 || body.radiusMetres > 2000) {
     throw new ApiError('conflict', 409, 'radiusRange')
   }
-  const next: Geofence = { ...current, ...body, updatedOn: new Date().toISOString() }
-  fences = fences.map((f) => (f.posCode === next.posCode ? next : f))
+  const next: Geofence = {
+    ...body,
+    outletName: outlet.name,
+    updatedOn: new Date().toISOString(),
+  }
+  fences = fences.some((f) => f.posCode === next.posCode)
+    ? fences.map((f) => (f.posCode === next.posCode ? next : f))
+    : [next, ...fences]
   return next
 }
 
@@ -564,6 +587,5 @@ export async function handleChannelMutation(entry: OutboxEntry): Promise<unknown
 export function __resetChannelMock(): void {
   visitSequence = 500
   posmSequence = 300
-  retailerSequence = 840
   settled.clear()
 }
