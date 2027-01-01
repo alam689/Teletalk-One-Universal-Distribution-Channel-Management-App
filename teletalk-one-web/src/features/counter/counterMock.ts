@@ -155,10 +155,14 @@ function monthLabel(offset: number): { period: string; label: { bn: string; en: 
   }
 }
 
-export async function getCommissionStatement(): Promise<CommissionStatement> {
-  await delay(600)
-  const rows = commissionFiguresFor(signedInPos()).statement
-  const lines: StatementLine[] = rows.map((row, index) => {
+/** A month is paid at its close: the evening of its last day. */
+function closeOf(offset: number): string {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth() - offset + 1, 0, 18, 0).toISOString()
+}
+
+export function statementLinesFor(posCode: string | null): StatementLine[] {
+  return commissionFiguresFor(posCode).statement.map((row, index) => {
     const { period, label } = monthLabel(index)
     const settled = row.earned === row.paid
     return {
@@ -168,14 +172,19 @@ export async function getCommissionStatement(): Promise<CommissionStatement> {
       paid: row.paid,
       // The reference is what a retailer quotes when they ring to ask where
       // the money went, so an unsettled month deliberately has none.
-      paidOn: settled ? daysAgo(index * 30 + 4, 10) : undefined,
+      paidOn: settled ? closeOf(index) : undefined,
       reference: settled ? row.ref : undefined,
       status: settled ? 'paid' : 'pending',
     }
   })
+}
+
+export async function getCommissionStatement(): Promise<CommissionStatement> {
+  await delay(600)
+  const lines = statementLinesFor(signedInPos())
   return {
-    totalEarned: rows.reduce((sum, r) => sum + r.earned, 0),
-    totalPaid: rows.reduce((sum, r) => sum + r.paid, 0),
+    totalEarned: lines.reduce((sum, l) => sum + l.earned, 0),
+    totalPaid: lines.reduce((sum, l) => sum + l.paid, 0),
     lines,
   }
 }

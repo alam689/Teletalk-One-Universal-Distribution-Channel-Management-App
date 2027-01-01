@@ -1,5 +1,7 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
+import { signedInPos } from '../auth/authMock'
+import { balanceOf } from '../ops/moneyFigures'
 import {
   NID_SIM_LIMIT,
   type ChoiceNumber,
@@ -208,7 +210,7 @@ async function recharge(req: RechargeRequest): Promise<RechargeResult> {
     transactionId: reference('RCH'),
     msisdn: req.msisdn,
     amount: req.amount,
-    balanceAfter: 4820.5 - req.amount,
+    balanceAfter: balanceOf(signedInPos()) - req.amount,
     completedAt: new Date().toISOString(),
   }
 }

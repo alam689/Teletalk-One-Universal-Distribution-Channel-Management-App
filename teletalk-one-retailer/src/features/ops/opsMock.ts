@@ -1,6 +1,8 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
+import { signedInPos } from '../auth/authMock'
 import { getStock } from '../counter/counterMock'
+import { settlementsFor, walletFor } from './moneyFigures'
 import { CHANNEL_PRODUCTS as LIFTING_PRODUCTS } from './products'
 import type {
   Collection,
@@ -307,20 +309,7 @@ function createComplaint(body: NewComplaint): Complaint {
 
 export async function getWallet(): Promise<Wallet> {
   await delay(550)
-  const entries = [
-    { id: 'W-8841', at: daysAgo(0, 12), kind: 'sale' as const, amount: -50, reference: 'RCH20268840' },
-    { id: 'W-8840', at: daysAgo(0, 10), kind: 'sale' as const, amount: -200, reference: 'RCH20268839' },
-    { id: 'W-8838', at: daysAgo(1, 9), kind: 'topUp' as const, amount: 5000, reference: 'TOP-2026-4411' },
-    { id: 'W-8830', at: daysAgo(2, 16), kind: 'commission' as const, amount: 2470, reference: 'STL-2026-0714' },
-    { id: 'W-8821', at: daysAgo(4, 11), kind: 'adjustment' as const, amount: -120, reference: 'ADJ-2026-0119' },
-  ]
-  let running = 4_820.5
-  const withBalance = entries.map((entry) => {
-    const balanceAfter = running
-    running -= entry.amount
-    return { ...entry, balanceAfter }
-  })
-  return { balance: 4_820.5, creditLimit: 10_000, entries: withBalance }
+  return walletFor(signedInPos())
 }
 
 function collect(body: NewCollection): Collection {
@@ -339,39 +328,7 @@ function collect(body: NewCollection): Collection {
 
 export async function getSettlements(): Promise<Settlement[]> {
   await delay(600)
-  return [
-    {
-      id: 'STL-2026-0812',
-      period: { bn: 'আগ ২০২৬', en: 'Aug 2026' },
-      grossSales: 184_500,
-      commission: 11_240,
-      deductions: 1_400,
-      net: 9_840,
-      status: 'pending',
-    },
-    {
-      id: 'STL-2026-0714',
-      period: { bn: 'জুলাই ২০২৬', en: 'Jul 2026' },
-      grossSales: 210_300,
-      commission: 12_980,
-      deductions: 0,
-      net: 12_980,
-      status: 'settled',
-      settledOn: daysAgo(33),
-      reference: 'BFT-2026-77120',
-    },
-    {
-      id: 'STL-2026-0613',
-      period: { bn: 'জুন ২০২৬', en: 'Jun 2026' },
-      grossSales: 176_900,
-      commission: 10_450,
-      deductions: 300,
-      net: 10_150,
-      status: 'settled',
-      settledOn: daysAgo(64),
-      reference: 'BFT-2026-70884',
-    },
-  ]
+  return settlementsFor(signedInPos())
 }
 
 /* ------------------------------- subsidy -------------------------------- */

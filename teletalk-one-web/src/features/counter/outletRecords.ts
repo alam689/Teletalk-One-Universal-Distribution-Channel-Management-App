@@ -113,7 +113,10 @@ const DUES: Record<string, () => { creditLimit: number; items: OutstandingItem[]
   }),
 }
 
-const nameOf = (posCode: string) =>
+/** The outlets that hold records of their own. */
+export const OUTLET_POS = Object.keys(DUES).sort()
+
+export const nameOf = (posCode: string) =>
   DEMO_ACCOUNTS.find((a) => a.posCode === posCode)?.session.name ?? { bn: posCode, en: posCode }
 
 const sum = (items: OutstandingItem[]) => items.reduce((total, i) => total + i.amount, 0)
