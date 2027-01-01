@@ -1,5 +1,6 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
+import { getStock } from '../counter/counterMock'
 import { CHANNEL_PRODUCTS as LIFTING_PRODUCTS } from './products'
 import type {
   Collection,
@@ -416,14 +417,11 @@ export async function getSubsidy(): Promise<SubsidySummary> {
 export const RETURN_REASONS = ['damaged', 'expired', 'wrongProduct', 'slowMoving'] as const
 
 export async function getReconcileLines(): Promise<ReconcileLine[]> {
-  await delay(550)
-  return [
-    { productCode: 'AGNI', productName: product('AGNI').name, system: 62 },
-    { productCode: 'BORNOMALA', productName: product('BORNOMALA').name, system: 41 },
-    { productCode: 'TARUNNO', productName: product('TARUNNO').name, system: 33 },
-    { productCode: 'APON', productName: product('APON').name, system: 12 },
-    { productCode: 'SCRATCH100', productName: product('SCRATCH100').name, system: 54 },
-  ]
+  // The same stock the stock screens list, or the count could never agree.
+  const [sim, other] = await Promise.all([getStock('sim'), getStock('product')])
+  return [...sim.batches, ...other.batches.filter((b) => b.productCode === 'SCRATCH100')].map(
+    (b) => ({ productCode: b.productCode, productName: b.productName, system: b.count }),
+  )
 }
 
 let movementSequence = 70

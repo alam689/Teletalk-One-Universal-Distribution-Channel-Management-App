@@ -2,6 +2,7 @@ import { toBengaliDigits } from '../../i18n/format'
 import { ApiError } from '../../lib/http'
 import { signedInPos } from '../auth/authMock'
 import { commissionFiguresFor } from './commissionFigures'
+import { salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
 import type {
   Campaign,
   CommissionStatement,
@@ -16,6 +17,7 @@ import type {
   SalesSummary,
   StatementLine,
   Stock,
+  StockBatch,
   StockType,
   TargetSummary,
 } from './counterTypes'
@@ -41,80 +43,80 @@ const daysAgo = (n: number, hour = 11, minute = 20): string => {
 
 /* -------------------------------- stock --------------------------------- */
 
-const SIM_STOCK: Omit<Stock, 'type'> = {
-  total: 148,
-  lowThreshold: 50,
-  batches: [
-    {
-      productCode: 'AGNI',
-      productName: { bn: 'অগ্নি', en: 'Agni' },
-      count: 62,
-      firstSerial: '8988015123456780001',
-      lastSerial: '8988015123456780062',
-      receivedOn: daysAgo(9),
-    },
-    {
-      productCode: 'BORNOMALA',
-      productName: { bn: 'বর্ণমালা', en: 'Bornomala' },
-      count: 41,
-      firstSerial: '8988015123456790001',
-      lastSerial: '8988015123456790041',
-      receivedOn: daysAgo(9),
-    },
-    {
-      productCode: 'TARUNNO',
-      productName: { bn: 'তারুণ্য', en: 'Tarunno' },
-      count: 33,
-      firstSerial: '8988015123456800001',
-      lastSerial: '8988015123456800033',
-      receivedOn: daysAgo(2),
-    },
-    {
-      productCode: 'APON',
-      productName: { bn: 'আপন', en: 'Apon' },
-      count: 12,
-      firstSerial: '8988015123456810001',
-      lastSerial: '8988015123456810012',
-      receivedOn: daysAgo(24),
-    },
-  ],
-}
+/** The retailer's boxes. Other accounts hold the same mix, scaled to their stock. */
+const SIM_BATCHES: StockBatch[] = [
+  {
+    productCode: 'AGNI',
+    productName: { bn: 'অগ্নি', en: 'Agni' },
+    count: 62,
+    receivedOn: daysAgo(9),
+  },
+  {
+    productCode: 'BORNOMALA',
+    productName: { bn: 'বর্ণমালা', en: 'Bornomala' },
+    count: 41,
+    receivedOn: daysAgo(9),
+  },
+  {
+    productCode: 'TARUNNO',
+    productName: { bn: 'তারুণ্য', en: 'Tarunno' },
+    count: 33,
+    receivedOn: daysAgo(2),
+  },
+  {
+    productCode: 'APON',
+    productName: { bn: 'আপন', en: 'Apon' },
+    count: 12,
+    receivedOn: daysAgo(24),
+  },
+]
 
 /** Non-SIM stock: handsets, routers, scratch cards. No serial ranges. */
-const PRODUCT_STOCK: Omit<Stock, 'type'> = {
-  total: 96,
-  lowThreshold: 30,
-  batches: [
-    {
-      productCode: 'SCRATCH100',
-      productName: { bn: 'স্ক্র্যাচকার্ড ১০০', en: 'Scratch card ৳100' },
-      count: 54,
-      receivedOn: daysAgo(6),
-    },
-    {
-      productCode: 'SCRATCH50',
-      productName: { bn: 'স্ক্র্যাচকার্ড ৫০', en: 'Scratch card ৳50' },
-      count: 30,
-      receivedOn: daysAgo(6),
-    },
-    {
-      productCode: 'ROUTER4G',
-      productName: { bn: 'ফোরজি রাউটার', en: '4G router' },
-      count: 8,
-      receivedOn: daysAgo(19),
-    },
-    {
-      productCode: 'HANDSET',
-      productName: { bn: 'ফিচার ফোন', en: 'Feature phone' },
-      count: 4,
-      receivedOn: daysAgo(31),
-    },
-  ],
-}
+const PRODUCT_BATCHES: StockBatch[] = [
+  {
+    productCode: 'SCRATCH100',
+    productName: { bn: 'স্ক্র্যাচকার্ড ১০০', en: 'Scratch card ৳100' },
+    count: 54,
+    receivedOn: daysAgo(6),
+  },
+  {
+    productCode: 'SCRATCH50',
+    productName: { bn: 'স্ক্র্যাচকার্ড ৫০', en: 'Scratch card ৳50' },
+    count: 30,
+    receivedOn: daysAgo(6),
+  },
+  {
+    productCode: 'ROUTER4G',
+    productName: { bn: 'ফোরজি রাউটার', en: '4G router' },
+    count: 8,
+    receivedOn: daysAgo(19),
+  },
+  {
+    productCode: 'HANDSET',
+    productName: { bn: 'ফিচার ফোন', en: 'Feature phone' },
+    count: 4,
+    receivedOn: daysAgo(31),
+  },
+]
 
 export async function getStock(type: StockType): Promise<Stock> {
   await delay(600)
-  return { type, ...(type === 'sim' ? SIM_STOCK : PRODUCT_STOCK) }
+  const batches = type === 'sim' ? SIM_BATCHES : PRODUCT_BATCHES
+  const { total, lowThreshold, counts } = stockFiguresFor(
+    signedInPos(),
+    type,
+    batches.map((b) => b.count),
+  )
+  return {
+    type,
+    total,
+    lowThreshold,
+    batches: batches.map((b, i) => ({
+      ...b,
+      count: counts[i],
+      ...(type === 'sim' ? serialRange(i, counts[i]) : {}),
+    })),
+  }
 }
 
 /* ----------------------------- commission ------------------------------- */
@@ -218,6 +220,7 @@ export async function getOutstanding(): Promise<Outstanding> {
 export async function getTarget(): Promise<TargetSummary> {
   await delay(500)
   const now = new Date()
+  const figures = targetFiguresFor(signedInPos())
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   return {
     period: monthLabel(0).period,
@@ -226,22 +229,19 @@ export async function getTarget(): Promise<TargetSummary> {
       {
         code: 'activation',
         label: { bn: 'সিম অ্যাক্টিভেশন', en: 'SIM activation' },
-        target: 150,
-        achieved: 132,
+        ...figures.activation,
         unit: 'count',
       },
       {
         code: 'recharge',
         label: { bn: 'রিচার্জ', en: 'Recharge' },
-        target: 120_000,
-        achieved: 96_400,
+        ...figures.recharge,
         unit: 'money',
       },
       {
         code: 'productSell',
         label: { bn: 'প্রোডাক্ট বিক্রয়', en: 'Product sales' },
-        target: 40,
-        achieved: 51,
+        ...figures.productSell,
         unit: 'count',
       },
     ],
@@ -418,29 +418,12 @@ export async function getLedger(): Promise<LedgerEntry[]> {
 
 export async function getSales(period: Period): Promise<SalesSummary> {
   await delay(650)
-  const days = period === 'today' ? 1 : period === 'week' ? 7 : 30
-  // A flat line would hide the one thing this screen is for — seeing which
-  // days the outlet actually sold on.
-  const shape = [7, 4, 9, 12, 6, 3, 11, 8, 5, 10]
-  const points = Array.from({ length: Math.min(days, 14) }, (_, i) => {
-    const activations = shape[i % shape.length]
-    return {
-      day: daysAgo(Math.min(days, 14) - 1 - i, 12, 0),
-      activations,
-      rechargeAmount: activations * 145 + 320,
-    }
-  })
-  const activations = points.reduce((sum, p) => sum + p.activations, 0)
-  const rechargeAmount = points.reduce((sum, p) => sum + p.rechargeAmount, 0)
-
+  const { points, ...totals } = salesFiguresFor(signedInPos(), period)
   return {
     period,
-    activations,
-    recharges: activations * 6,
-    rechargeAmount,
-    commission: commissionFiguresFor(signedInPos()).summary[period].total,
-    target: period === 'month' ? 150 : undefined,
-    points,
+    ...totals,
+    target: period === 'month' ? targetFiguresFor(signedInPos()).activation.target : undefined,
+    points: points.map((p, i) => ({ day: daysAgo(points.length - 1 - i, 12, 0), ...p })),
   }
 }
 
