@@ -1,0 +1,2 @@
+import{r as e}from"./react-BTLhCrjX.js";import{m as p}from"./index-BPRNJe9N.js";function R(l,o){const[c,f]=e.useState(null),[i,s]=e.useState(null),[d,a]=e.useState(!0),[m,b]=e.useState(0),u=e.useRef(o);u.current=o,e.useEffect(()=>{const t=new AbortController;let r=!0;return a(!0),s(null),u.current(t.signal).then(n=>{r&&f(n)}).catch(n=>{!r||t.signal.aborted||s(p(n))}).finally(()=>{r&&a(!1)}),()=>{r=!1,t.abort()}},[l,m]);const g=e.useCallback(()=>b(t=>t+1),[]);return{data:c,error:i,loading:d,reload:g}}export{R as u};
+//# sourceMappingURL=useResource-DuaTkOKg.js.map
