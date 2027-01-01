@@ -57,10 +57,10 @@ export function UserManagePage() {
             <OutcomePanel
               outboxId={outboxId}
               doneKey="user.created"
+              onSettled={users.reload}
               onAgain={() => {
                 setOutboxId(null)
                 setCreating(false)
-                users.reload()
               }}
             />
           ) : (

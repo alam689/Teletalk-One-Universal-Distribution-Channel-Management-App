@@ -99,6 +99,17 @@ let retailers: RetailerSummary[] = [
     simStock: 0,
   },
   {
+    posCode: '20060820',
+    name: OUTLETS[3].name,
+    ownerName: { bn: 'রূপা খাতুন', en: 'Rupa Khatun' },
+    territory: { bn: 'পল্লবী', en: 'Pallabi' },
+    tier: 'silver',
+    status: 'active',
+    enlistedOn: daysAgo(320),
+    lastActiveOn: daysAgo(1, 18),
+    simStock: 22,
+  },
+  {
     posCode: '20060833',
     name: { bn: 'তালুকদার টেলিকম', en: 'Talukder Telecom' },
     ownerName: { bn: 'সালমা তালুকদার', en: 'Salma Talukder' },
@@ -192,8 +203,17 @@ let provisions: RetailerProvision[] = [
     bvsId: 'BVS-DHK-5120',
     bvsEnabled: true,
     dmsEnabled: true,
-    deviceBound: false,
+    deviceBound: true,
     updatedOn: daysAgo(409),
+  },
+  {
+    posCode: '20060820',
+    outletName: OUTLETS[3].name,
+    bvsId: 'BVS-DHK-5388',
+    bvsEnabled: true,
+    dmsEnabled: true,
+    deviceBound: true,
+    updatedOn: daysAgo(318),
   },
   {
     posCode: '20060833',
@@ -532,6 +552,14 @@ export async function getDevices(): Promise<DeviceRecord[]> {
       model: 'Symphony Z40',
       appVersion: '1.2.8',
       lastSeenOn: daysAgo(28, 12),
+    },
+    {
+      posCode: '20060820',
+      outletName: OUTLETS[3].name,
+      deviceId: 'AND-7741-3652',
+      model: 'Walton Primo GH11',
+      appVersion: '1.4.1',
+      lastSeenOn: daysAgo(1, 18),
     },
   ]
   const now = Date.now()

@@ -351,7 +351,12 @@ function ProvisionCard({ row, onSettled }: { row: RetailerProvision; onSettled: 
       </div>
 
       {outboxId ? (
-        <OutcomePanel outboxId={outboxId} doneKey="provision.saved" onAgain={onSettled} />
+        <OutcomePanel
+          outboxId={outboxId}
+          doneKey="provision.saved"
+          onSettled={onSettled}
+          onAgain={() => setOutboxId(null)}
+        />
       ) : (
         <div className="form">
           <Field

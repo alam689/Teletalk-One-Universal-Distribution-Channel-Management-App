@@ -134,12 +134,12 @@ export function FieldVisitPage() {
           <OutcomePanel
             outboxId={outboxId}
             doneKey="visit.logged"
+            onSettled={visits.reload}
             onAgain={() => {
               setOutboxId(null)
               setPosCode('')
               setNote('')
               setFix(null)
-              visits.reload()
             }}
           />
         ) : (
@@ -277,12 +277,12 @@ export function PosmAuditPage() {
           <OutcomePanel
             outboxId={outboxId}
             doneKey="posm.recorded"
+            onSettled={audits.reload}
             onAgain={() => {
               setOutboxId(null)
               setPosCode('')
               setPresent([])
               setPhotoName('')
-              audits.reload()
             }}
           />
         ) : (
@@ -417,11 +417,11 @@ export function GeofencePage() {
           <OutcomePanel
             outboxId={outboxId}
             doneKey="fence.saved"
+            onSettled={fences.reload}
             onAgain={() => {
               setOutboxId(null)
               setPosCode('')
               setFix(null)
-              fences.reload()
             }}
           />
         ) : (

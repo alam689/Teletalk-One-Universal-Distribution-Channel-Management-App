@@ -8,6 +8,8 @@ import { DeviceMonitorPage, TerritoryPage, UserManagePage } from './AdminPages'
 import { FieldVisitPage, GeofencePage, PosmAuditPage } from './FieldPages'
 import { RetailerManagePage, RetailerOnboardPage, RetailerProvisionPage } from './RetailerPages'
 import { ASSIGNABLE_ROLES } from '../auth/roles'
+import { getDevices, getProvisions, getRetailers } from './channelMock'
+import { getSrRoute } from '../lifting/liftingMock'
 
 /** Channel management, through the real screens. */
 
@@ -64,6 +66,29 @@ describe('retailers', () => {
   })
 })
 
+describe('demo outlets', () => {
+  it('says a device is linked wherever one is listed', async () => {
+    const provisions = await getProvisions()
+    for (const { posCode } of await getDevices()) {
+      const provision = provisions.find((p) => p.posCode === posCode)
+      if (provision) expect([posCode, provision.deviceBound]).toEqual([posCode, true])
+    }
+  })
+
+  it('lists every shop on the sales route', async () => {
+    const listed = (await getRetailers()).map((r) => r.posCode)
+    for (const stop of (await getSrRoute()).stops) expect(listed).toContain(stop.posCode)
+  })
+
+  it('returns to the form after saving a permission', async () => {
+    await renderAs(ADMIN, <RetailerProvisionPage />)
+    const saves = await screen.findAllByRole('button', { name: 'Save' })
+    await userEvent.click(saves[0])
+    await userEvent.click(await screen.findByRole('button', { name: 'Do another' }, { timeout: 5000 }))
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(saves.length)
+  }, 20_000)
+})
+
 describe('users', () => {
   it('never offers the administrator role from the admin screen', async () => {
     // One compromised session should not be able to mint another admin.
@@ -86,6 +111,16 @@ describe('territory', () => {
 })
 
 describe('field visits', () => {
+  it('lists a visit as soon as it is logged', async () => {
+    await renderAs(FIELD_OFFICER, <FieldVisitPage />)
+    await screen.findByText(/108 m away/)
+    expect(screen.queryByText('Talukder Telecom')).toBeNull()
+    await userEvent.type(screen.getByLabelText('Outlet POS code'), '20060833')
+    await userEvent.click(screen.getByRole('button', { name: 'Log visit' }))
+    expect(await screen.findByText('Talukder Telecom', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Do another' })).toBeInTheDocument()
+  }, 20_000)
+
   it('says a visit without a location cannot be checked', async () => {
     await renderAs(FIELD_OFFICER, <FieldVisitPage />)
     expect(await screen.findByText(/cannot be checked/i)).toBeInTheDocument()

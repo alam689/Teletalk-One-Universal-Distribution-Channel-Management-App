@@ -80,10 +80,8 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
       {creating && (
         <Panel>
           <NewRequisitionForm
-            onDone={() => {
-              setCreating(false)
-              requisitions.reload()
-            }}
+            onSettled={requisitions.reload}
+            onDone={() => setCreating(false)}
             onCancel={() => setCreating(false)}
           />
         </Panel>
@@ -182,7 +180,15 @@ function RequisitionQueue({
 
 /* ------------------------------- the form ------------------------------- */
 
-function NewRequisitionForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+function NewRequisitionForm({
+  onSettled,
+  onDone,
+  onCancel,
+}: {
+  onSettled: () => void
+  onDone: () => void
+  onCancel: () => void
+}) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Lang
   const session = useSession()
@@ -225,7 +231,16 @@ function NewRequisitionForm({ onDone, onCancel }: { onDone: () => void; onCancel
     setOutboxId(queued.id)
   }
 
-  if (outboxId) return <OutcomePanel outboxId={outboxId} doneKey="req.raised" onAgain={onDone} />
+  if (outboxId) {
+    return (
+      <OutcomePanel
+        outboxId={outboxId}
+        doneKey="req.raised"
+        onSettled={onSettled}
+        onAgain={onDone}
+      />
+    )
+  }
 
   return (
     <div className="form">

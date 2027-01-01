@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button } from '../../components/ui'
 import { outbox } from '../../lib/outbox'
@@ -17,6 +17,7 @@ export function OutcomePanel({
   outboxId,
   doneKey,
   onAgain,
+  onSettled,
   children,
 }: {
   outboxId: string | null
@@ -24,11 +25,21 @@ export function OutcomePanel({
   doneKey: string
   /** Offered after success, to run the same task again. */
   onAgain?: () => void
+  /** Once the server confirms: reload whatever list the work shows up in. */
+  onSettled?: () => void
   /** Rendered under the success line — a receipt, usually. */
   children?: (result: unknown) => ReactNode
 }) {
   const { t } = useTranslation()
   const entry = useOutboxEntry(outboxId)
+  const settled = entry?.status === 'settled'
+
+  // Usually an inline arrow, so held in a ref to fire once per entry.
+  const onSettledRef = useRef(onSettled)
+  onSettledRef.current = onSettled
+  useEffect(() => {
+    if (settled) onSettledRef.current?.()
+  }, [settled, outboxId])
 
   if (!entry) return null
 
