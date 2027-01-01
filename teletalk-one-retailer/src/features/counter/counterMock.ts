@@ -1,8 +1,10 @@
 import { toBengaliDigits } from '../../i18n/format'
 import { ApiError } from '../../lib/http'
 import { signedInPos } from '../auth/authMock'
+import { findAccount } from '../auth/demoAccounts'
 import { commissionFiguresFor } from './commissionFigures'
 import { campaignFiguresFor, salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
+import { notificationsFor } from './notificationFigures'
 import { duesFor, ledgerFor } from './outletRecords'
 import type {
   Campaign,
@@ -98,6 +100,17 @@ const PRODUCT_BATCHES: StockBatch[] = [
     receivedOn: daysAgo(31),
   },
 ]
+
+/** How many of each product an account holds, as its stock screens show them. */
+export function stockCountsFor(posCode: string | null, type: StockType): Map<string, number> {
+  const batches = type === 'sim' ? SIM_BATCHES : PRODUCT_BATCHES
+  const { counts } = stockFiguresFor(
+    posCode,
+    type,
+    batches.map((b) => b.count),
+  )
+  return new Map(batches.map((b, i) => [b.productCode, counts[i]]))
+}
 
 export async function getStock(type: StockType): Promise<Stock> {
   await delay(600)
@@ -374,65 +387,31 @@ export async function searchCustomers(query: string): Promise<CustomerRecord[]> 
 
 /* ----------------------------- notifications ---------------------------- */
 
-let notifications: NotificationItem[] = [
-  {
-    id: 'N-1041',
-    title: { bn: 'সিম স্টক কমে আসছে', en: 'SIM stock running low' },
-    body: {
-      bn: 'আপন প্যাকেজের স্টক ১২টিতে নেমেছে। রিকুইজিশন দিন।',
-      en: 'Apon stock is down to 12. Raise a requisition.',
-    },
-    at: daysAgo(0, 9, 30),
-    read: false,
-    severity: 'action',
-  },
-  {
-    id: 'N-1040',
-    title: { bn: 'কমিশন জমা হয়েছে', en: 'Commission credited' },
-    body: {
-      bn: 'গত সপ্তাহের কমিশন ৳২,৪৭০ আপনার টেলিচার্জ ব্যালান্সে যোগ হয়েছে।',
-      en: '৳2,470 of last week’s commission has been added to your TeleCharge balance.',
-    },
-    at: daysAgo(1, 8, 0),
-    read: false,
-    severity: 'info',
-  },
-  {
-    id: 'N-1039',
-    title: { bn: 'বিভিএস রক্ষণাবেক্ষণ', en: 'BVS maintenance' },
-    body: {
-      bn: 'শুক্রবার রাত ১২টা থেকে ৩টা পর্যন্ত অ্যাক্টিভেশন বন্ধ থাকবে।',
-      en: 'Activation will be unavailable Friday from 12am to 3am.',
-    },
-    at: daysAgo(2, 17, 45),
-    read: false,
-    severity: 'warn',
-  },
-  {
-    id: 'N-1038',
-    title: { bn: 'নতুন ক্যাম্পেইন', en: 'New campaign' },
-    body: {
-      bn: 'তারুণ্য প্যাকেজে অ্যাক্টিভেশন কমিশন ৳৭০ করা হয়েছে।',
-      en: 'Activation commission on Tarunno has been raised to ৳70.',
-    },
-    at: daysAgo(5, 10, 0),
-    read: true,
-    severity: 'info',
-  },
-]
+/** Ids carry the account, so one reader's "read" never hides another's. */
+const readIds = new Set<string>()
+
+function ownNotifications(): NotificationItem[] {
+  const pos = signedInPos()
+  const holdsStock = !pos || findAccount(pos)?.session.stats.simStock !== undefined
+  const apon = stockCountsFor(pos, 'sim').get('APON')
+  return notificationsFor(pos, holdsStock ? apon : undefined).map((n) => ({
+    ...n,
+    read: n.read || readIds.has(n.id),
+  }))
+}
 
 export async function getNotifications(): Promise<NotificationItem[]> {
   await delay(450)
-  return notifications
+  return ownNotifications()
 }
 
 export async function markNotificationsRead(ids: string[]): Promise<NotificationItem[]> {
   await delay(300)
-  notifications = notifications.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n))
-  return notifications
+  for (const id of ids) readIds.add(id)
+  return ownNotifications()
 }
 
 /** Test hook — resets module state between cases. */
 export function __resetCounterMock(): void {
-  notifications = notifications.map((n) => ({ ...n, read: n.id === 'N-1038' }))
+  readIds.clear()
 }

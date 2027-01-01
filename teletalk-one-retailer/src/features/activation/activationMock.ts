@@ -1,6 +1,8 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
+import { outletsSeenBy } from '../counter/commissionFigures'
+import { ledgerFor, nameOf } from '../counter/outletRecords'
 import { balanceOf } from '../ops/moneyFigures'
 import {
   NID_SIM_LIMIT,
@@ -89,52 +91,87 @@ const daysAgo = (n: number, hour = 11): string => {
   return d.toISOString()
 }
 
+const RETAILER = '20060794'
+
+/** Older than the transactions list goes back, so they are only recorded here. */
+const pastRequests = (): MnpRequest[] => [
+  {
+    id: 'MNP20268812',
+    direction: 'out',
+    msisdn: '01512009911',
+    operator: 'Robi',
+    raisedOn: daysAgo(4),
+    status: 'approved',
+    expectedBy: daysAgo(-1),
+  },
+  {
+    id: 'MNP20268790',
+    direction: 'in',
+    msisdn: '01812445566',
+    operator: 'Robi',
+    raisedOn: daysAgo(9),
+    status: 'completed',
+  },
+  {
+    id: 'MNP20268771',
+    direction: 'in',
+    msisdn: '01911002233',
+    operator: 'Banglalink',
+    raisedOn: daysAgo(14),
+    status: 'rejected',
+    note: {
+      bn: 'গ্রাহকের নামে বকেয়া থাকায় দাতা অপারেটর অনুমোদন দেয়নি।',
+      en: 'The donor operator refused: the customer has an unpaid balance.',
+    },
+  },
+]
+
+const DONOR: Record<string, string> = {
+  '016': 'Airtel',
+  '017': 'Grameenphone',
+  '018': 'Robi',
+  '019': 'Banglalink',
+}
+
+/**
+ * An outlet's requests start with the port-ins waiting in its transactions.
+ * Those who oversee outlets see all of them, each saying whose it is.
+ */
+export function mnpRequestsFor(posCode: string | null): MnpRequest[] {
+  const outlets = outletsSeenBy(posCode)
+  return outlets
+    .flatMap((pos) => {
+      const waiting = ledgerFor(pos)
+        .filter((row) => row.kind === 'portIn' && row.state === 'pending')
+        .map(
+          (row): MnpRequest => ({
+            id: row.id,
+            direction: 'in',
+            msisdn: row.msisdn,
+            operator: DONOR[row.msisdn.slice(0, 3)],
+            raisedOn: row.at,
+            status: 'withOperator',
+            note: row.note,
+            expectedBy: daysAgo(-2),
+          }),
+        )
+      const own = pos === RETAILER ? [...waiting, ...pastRequests()] : waiting
+      if (outlets.length === 1) return own
+      const name = nameOf(pos)
+      return own.map((request) => ({
+        ...request,
+        note: {
+          bn: [name.bn, request.note?.bn].filter(Boolean).join(' · '),
+          en: [name.en, request.note?.en].filter(Boolean).join(' · '),
+        },
+      }))
+    })
+    .sort((a, b) => b.raisedOn.localeCompare(a.raisedOn))
+}
+
 export async function getMnpRequests(): Promise<MnpRequest[]> {
   await delay(550)
-  return [
-    {
-      id: 'MNP20268830',
-      direction: 'in',
-      msisdn: '01711223344',
-      operator: 'Grameenphone',
-      raisedOn: daysAgo(1),
-      status: 'withOperator',
-      note: {
-        bn: 'দাতা অপারেটরের অনুমোদনের অপেক্ষায়।',
-        en: 'Awaiting the donor operator’s clearance.',
-      },
-      expectedBy: daysAgo(-2),
-    },
-    {
-      id: 'MNP20268812',
-      direction: 'out',
-      msisdn: '01512009911',
-      operator: 'Robi',
-      raisedOn: daysAgo(4),
-      status: 'approved',
-      expectedBy: daysAgo(-1),
-    },
-    {
-      id: 'MNP20268790',
-      direction: 'in',
-      msisdn: '01812445566',
-      operator: 'Banglalink',
-      raisedOn: daysAgo(9),
-      status: 'completed',
-    },
-    {
-      id: 'MNP20268771',
-      direction: 'in',
-      msisdn: '01911002233',
-      operator: 'Airtel',
-      raisedOn: daysAgo(14),
-      status: 'rejected',
-      note: {
-        bn: 'গ্রাহকের নামে বকেয়া থাকায় দাতা অপারেটর অনুমোদন দেয়নি।',
-        en: 'The donor operator refused: the customer has an unpaid balance.',
-      },
-    },
-  ]
+  return mnpRequestsFor(signedInPos())
 }
 
 /* ---------------------------- queued mutations ---------------------------- */

@@ -3,6 +3,13 @@ import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { nameOf } from '../counter/outletRecords'
 import { getStock } from '../counter/counterMock'
+import {
+  COMPLAINT_SEEDS,
+  REQUISITION_SEEDS,
+  seesComplaint,
+  seesRequisition,
+  type RequisitionSeed,
+} from './caseRecords'
 import { settlementsFor, walletFor } from './moneyFigures'
 import { performanceFor, subsidyFor } from './scoreFigures'
 import { CHANNEL_PRODUCTS as LIFTING_PRODUCTS } from './products'
@@ -55,7 +62,8 @@ const product = (code: string) => {
 
 /* ----------------------------- requisition ------------------------------ */
 
-const OUTLET = { posCode: '20060794', name: nameOf('20060794') }
+/** With nobody signed in, the retailer. */
+const viewer = () => signedInPos() ?? '20060794'
 
 let requisitionSequence = 30
 
@@ -68,75 +76,56 @@ function requisitionLines(spec: [string, number, number?][]): RequisitionLine[] 
   }))
 }
 
+const CSIM_DESK = {
+  actorPosCode: '30090001',
+  actorName: { bn: 'সিএসআইএম ডেস্ক', en: 'CSIM desk' },
+}
+const INVENTORY_DESK = {
+  actorPosCode: '30060001',
+  actorName: { bn: 'ইনভেন্টরি ডেস্ক', en: 'Inventory desk' },
+}
+
+function toRequisition(seed: RequisitionSeed): Requisition {
+  const { id, posCode, stage, raisedDaysAgo: days, note, reply } = seed
+  const name = nameOf(posCode)
+  const history: Requisition['history'] = [
+    { at: daysAgo(days, 9), action: 'create', actorPosCode: posCode, actorName: name, note },
+  ]
+  if (stage !== 'raised') {
+    history.push({
+      at: daysAgo(days - 1),
+      action: stage === 'rejected' ? 'reject' : 'approve',
+      ...CSIM_DESK,
+      note: reply,
+    })
+  }
+  if (stage === 'fulfilled') {
+    history.push({ at: daysAgo(days - 2), action: 'fulfil', ...INVENTORY_DESK })
+  }
+  return {
+    id,
+    stage,
+    outletPosCode: posCode,
+    outletName: name,
+    raisedOn: history[0].at,
+    lines: requisitionLines(seed.lines),
+    history,
+  }
+}
+
 function seedRequisitions(): Requisition[] {
   requisitionSequence = 30
-  return [
-    {
-      id: 'RQ-2026-0027',
-      stage: 'raised',
-      outletPosCode: OUTLET.posCode,
-      outletName: OUTLET.name,
-      raisedOn: daysAgo(1),
-      lines: requisitionLines([['SCRATCH100', 200]]),
-      history: [
-        {
-          at: daysAgo(1),
-          action: 'create',
-          actorPosCode: OUTLET.posCode,
-          actorName: OUTLET.name,
-          note: 'স্ক্র্যাচকার্ড শেষ হয়ে আসছে',
-        },
-      ],
-    },
-    {
-      id: 'RQ-2026-0025',
-      stage: 'approved',
-      outletPosCode: OUTLET.posCode,
-      outletName: OUTLET.name,
-      raisedOn: daysAgo(4),
-      lines: requisitionLines([['AGNI', 100, 60]]),
-      history: [
-        { at: daysAgo(4), action: 'create', actorPosCode: OUTLET.posCode, actorName: OUTLET.name },
-        {
-          at: daysAgo(3),
-          action: 'approve',
-          actorPosCode: '30090001',
-          actorName: { bn: 'সিএসআইএম ডেস্ক', en: 'CSIM desk' },
-          note: 'কেন্দ্রীয় স্টক অনুযায়ী ৬০ ছাড়া হলো',
-        },
-      ],
-    },
-    {
-      id: 'RQ-2026-0019',
-      stage: 'fulfilled',
-      outletPosCode: OUTLET.posCode,
-      outletName: OUTLET.name,
-      raisedOn: daysAgo(11),
-      lines: requisitionLines([['TARUNNO', 50, 50]]),
-      history: [
-        { at: daysAgo(11), action: 'create', actorPosCode: OUTLET.posCode, actorName: OUTLET.name },
-        {
-          at: daysAgo(10),
-          action: 'approve',
-          actorPosCode: '30090001',
-          actorName: { bn: 'সিএসআইএম ডেস্ক', en: 'CSIM desk' },
-        },
-        {
-          at: daysAgo(9),
-          action: 'fulfil',
-          actorPosCode: '30060001',
-          actorName: { bn: 'ইনভেন্টরি ডেস্ক', en: 'Inventory desk' },
-        },
-      ],
-    },
-  ]
+  return REQUISITION_SEEDS.map(toRequisition)
 }
 
 let requisitions: Requisition[] = seedRequisitions()
 
+export const requisitionsFor = (posCode: string): Requisition[] =>
+  requisitions.filter((r) => seesRequisition(posCode, r.outletPosCode))
+
 export async function getRequisitions(): Promise<Requisition[]> {
   await delay(600)
-  return requisitions
+  return requisitionsFor(viewer())
 }
 
 function createRequisition(body: NewRequisition & { actorPosCode: string }): Requisition {
@@ -226,63 +215,50 @@ export const COMPLAINT_CATEGORIES: ComplaintCategory[] = [
 
 let complaintSequence = 400
 
-function seedComplaints(): Complaint[] {
-  complaintSequence = 400
-  return [
-    {
-      id: 'CMP-2026-0398',
-      category: 'rechargeMissing',
-      categoryLabel: COMPLAINT_CATEGORIES[1].label,
-      subject: 'রিচার্জ কেটেছে কিন্তু গ্রাহক পাননি',
-      msisdn: '01712345678',
-      status: 'inProgress',
-      raisedOn: daysAgo(0, 9),
-      slaDueOn: hoursFromNow(2),
-      updates: [
-        {
-          at: daysAgo(0, 10),
-          by: { bn: 'হেল্পডেস্ক', en: 'Helpdesk' },
-          note: 'Telepay-তে খোঁজ নেওয়া হচ্ছে।',
-        },
-      ],
-    },
-    {
-      id: 'CMP-2026-0391',
-      category: 'commissionMissing',
-      categoryLabel: COMPLAINT_CATEGORIES[2].label,
-      subject: 'গত মাসের কমিশন জমা হয়নি',
-      status: 'open',
-      raisedOn: daysAgo(2, 14),
-      // Deliberately in the past: an SLA that has already blown is the state
-      // the tracking screen exists to make impossible to miss.
-      slaDueOn: hoursFromNow(-6),
-      updates: [],
-    },
-    {
-      id: 'CMP-2026-0377',
-      category: 'deviceIssue',
-      categoryLabel: COMPLAINT_CATEGORIES[4].label,
-      subject: 'বিভিএস ডিভাইস চালু হচ্ছে না',
-      status: 'resolved',
-      raisedOn: daysAgo(9, 11),
-      slaDueOn: daysAgo(7, 11),
-      resolvedOn: daysAgo(8, 16),
-      updates: [
-        {
-          at: daysAgo(8, 16),
-          by: { bn: 'ফিল্ড সাপোর্ট', en: 'Field support' },
-          note: 'ডিভাইস বদলে দেওয়া হয়েছে।',
-        },
-      ],
-    },
-  ]
+/** `posCode` is who raised it. The record the screens read does not carry it. */
+interface RaisedComplaint {
+  posCode: string
+  complaint: Complaint
 }
 
-let complaints: Complaint[] = seedComplaints()
+function seedComplaints(): RaisedComplaint[] {
+  complaintSequence = 400
+  return COMPLAINT_SEEDS.map(({ posCode, category: code, raisedHoursAgo, reply, ...seed }) => {
+    const category = COMPLAINT_CATEGORIES.find((c) => c.code === code)
+    if (!category) throw new Error(`unknown category ${code}`)
+    const updates = reply
+      ? [{ at: hoursFromNow(-reply.hoursAgo), by: reply.by, note: reply.note }]
+      : []
+    return {
+      posCode,
+      complaint: {
+        ...seed,
+        category: code,
+        categoryLabel: category.label,
+        raisedOn: hoursFromNow(-raisedHoursAgo),
+        slaDueOn: hoursFromNow(category.slaHours - raisedHoursAgo),
+        resolvedOn: seed.status === 'resolved' ? updates[0]?.at : undefined,
+        updates,
+      },
+    }
+  })
+}
+
+let complaints: RaisedComplaint[] = seedComplaints()
+
+/** Somebody else's complaint says whose it is. */
+export const complaintsFor = (posCode: string): Complaint[] =>
+  complaints
+    .filter((c) => seesComplaint(posCode, c.posCode))
+    .map(({ posCode: raiser, complaint }) =>
+      raiser === posCode
+        ? complaint
+        : { ...complaint, subject: `${nameOf(raiser).bn} · ${complaint.subject}` },
+    )
 
 export async function getComplaints(): Promise<Complaint[]> {
   await delay(600)
-  return complaints
+  return complaintsFor(viewer())
 }
 
 function createComplaint(body: NewComplaint): Complaint {
@@ -298,9 +274,11 @@ function createComplaint(body: NewComplaint): Complaint {
     status: 'open',
     raisedOn: new Date().toISOString(),
     slaDueOn: hoursFromNow(category.slaHours),
-    updates: body.detail ? [{ at: new Date().toISOString(), by: nameOf(signedInPos() ?? OUTLET.posCode), note: body.detail }] : [],
+    updates: body.detail
+      ? [{ at: new Date().toISOString(), by: nameOf(viewer()), note: body.detail }]
+      : [],
   }
-  complaints = [created, ...complaints]
+  complaints = [{ posCode: viewer(), complaint: created }, ...complaints]
   return created
 }
 
@@ -361,7 +339,7 @@ function move(body: NewMovement): Movement {
     throw new ApiError('conflict', 409, 'destinationRequired')
   }
   // A transfer to yourself is a typo, and one that would quietly balance.
-  if (body.kind === 'transfer' && body.toPosCode === (signedInPos() ?? OUTLET.posCode)) {
+  if (body.kind === 'transfer' && body.toPosCode === viewer()) {
     throw new ApiError('conflict', 409, 'destinationSameOutlet')
   }
   return {

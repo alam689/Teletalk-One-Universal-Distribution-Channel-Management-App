@@ -1,7 +1,9 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
+import { signedInPos } from '../auth/authMock'
 import { findAccount } from '../auth/demoAccounts'
-import { duesFor, nameOf } from '../counter/outletRecords'
+import { stockCountsFor } from '../counter/counterMock'
+import { duesFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
 import { forwardTransition, requestValue } from './liftingStates'
 import type {
   Inventory,
@@ -24,10 +26,10 @@ import type {
  * **Two things this mock does that the real service MUST do differently**, and
  * they are written here so they cannot be forgotten at integration time:
  *
- *  1. `getRequests` returns everything. The real endpoint MUST return only the
- *     requests the session's role, zone and territory cover — a dealer must
- *     never receive another dealer's demand, and the client filtering the list
- *     is presentation, not access control.
+ *  1. `getRequests` keeps one dealer's demand from another, but gives every
+ *     other role everything. The real endpoint MUST return only the requests
+ *     the session's role, zone and territory cover, and the client filtering
+ *     the list is presentation, not access control.
  *  2. The actor travels in the request body. The real service MUST take the
  *     actor from the access token and ignore any actor in the body. An
  *     approval chain where the client names the approver is not an approval
@@ -125,6 +127,89 @@ function makeRequest(
     ...extra,
   }
   return { ...base, value: requestValue(base) }
+}
+
+/** The desks a request has passed, a day apart. */
+function passed(posCode: string, raised: number, steps: LiftingEvent['action'][]): LiftingEvent[] {
+  const desk: Partial<Record<LiftingEvent['action'], ReturnType<typeof actor>>> = {
+    recommend: FO_ACTOR,
+    approve: ZONAL_ACTOR,
+    verifyDeposit: FO_ACTOR,
+    invoice: INVOICE_ACTOR,
+    assure: FNA_ACTOR,
+    dispatch: INVOICE_ACTOR,
+  }
+  return steps.map((action, i) => ({
+    at: daysAgo(raised - i),
+    action,
+    ...(desk[action] ?? actor(posCode)),
+  }))
+}
+
+const TO_APPROVED: LiftingEvent['action'][] = ['create', 'recommend', 'approve']
+const TO_DISPATCHED: LiftingEvent['action'][] = [
+  ...TO_APPROVED,
+  'attachDeposit',
+  'verifyDeposit',
+  'invoice',
+  'assure',
+  'dispatch',
+]
+
+/**
+ * The other dealers' demand. Each has one waiting on its own deposit slip and
+ * nothing at a staff desk. The online dealer's two invoices are the ones on its
+ * dues screen, same number and same value.
+ */
+function seedOtherDealers(): LiftingRequest[] {
+  const online = '30110001'
+  const sub = '30120001'
+  return [
+    makeRequest('approved', 3, lines([['AGNI', 300, 250]]), passed(online, 3, TO_APPROVED), {
+      ...raisedBy(online),
+      id: 'LR-2026-0099',
+    }),
+    makeRequest(
+      'dispatched',
+      10,
+      lines([['APON', 600, 600]]),
+      passed(online, 10, TO_DISPATCHED),
+      {
+        ...raisedBy(online),
+        id: 'LR-2026-0095',
+        invoiceNumber: 'ERP-INV-2026-3347',
+        challanNumber: 'CHL-2026-0886',
+      },
+    ),
+    makeRequest(
+      'closed',
+      24,
+      lines([['BORNOMALA', 300, 300]]),
+      passed(online, 24, [...TO_DISPATCHED, 'confirmReceipt']),
+      {
+        ...raisedBy(online),
+        id: 'LR-2026-0088',
+        invoiceNumber: 'ERP-INV-2026-3305',
+        challanNumber: 'CHL-2026-0859',
+      },
+    ),
+    makeRequest('approved', 4, lines([['TARUNNO', 200, 200]]), passed(sub, 4, TO_APPROVED), {
+      ...raisedBy(sub),
+      id: 'LR-2026-0098',
+    }),
+    makeRequest(
+      'closed',
+      27,
+      lines([['AGNI', 250, 250]]),
+      passed(sub, 27, [...TO_DISPATCHED, 'confirmReceipt']),
+      {
+        ...raisedBy(sub),
+        id: 'LR-2026-0085',
+        invoiceNumber: 'ERP-INV-2026-3281',
+        challanNumber: 'CHL-2026-0851',
+      },
+    ),
+  ]
 }
 
 /**
@@ -254,11 +339,19 @@ function seed(): LiftingRequest[] {
   ]
 }
 
-let requests: LiftingRequest[] = seed()
+const seedAll = (): LiftingRequest[] => [...seed(), ...seedOtherDealers()]
+
+let requests: LiftingRequest[] = seedAll()
+
+/** A dealer gets its own demand; every other desk gets all of it. */
+export const requestsFor = (posCode: string | null): LiftingRequest[] =>
+  posCode && OUTLET_POS.includes(posCode)
+    ? requests.filter((r) => r.dealerPosCode === posCode)
+    : requests
 
 export async function getRequests(): Promise<LiftingRequest[]> {
   await delay(650)
-  return requests
+  return requestsFor(signedInPos())
 }
 
 /* ---------------------------- queued mutations ---------------------------- */
@@ -375,10 +468,43 @@ export async function handleLiftingMutation(entry: OutboxEntry): Promise<unknown
 
 /* ------------------------------- inventory ------------------------------- */
 
-const inventoryLine = (code: string, onHand: number, allocated: number, reorder: number) => {
-  const product = LIFTING_PRODUCTS.find((p) => p.code === code)
-  if (!product) throw new Error(`unknown product ${code}`)
-  return { productCode: code, productName: product.name, onHand, allocated, reorderLevel: reorder }
+/** Whose stock screen counts the same shelves as each warehouse page. */
+const KEEPER: Record<InventoryScope, string> = { central: '30090001', zonal: '30040001' }
+
+/** What is promised, and the level to reorder at. */
+const LEVELS: Record<InventoryScope, [code: string, allocated: number, reorder: number][]> = {
+  central: [
+    ['AGNI', 120_000, 400_000],
+    ['BORNOMALA', 54_000, 350_000],
+    ['TARUNNO', 60_000, 450_000],
+    ['APON', 20_000, 180_000],
+    ['SCRATCH100', 90_000, 300_000],
+  ],
+  zonal: [
+    ['AGNI', 11_000, 30_000],
+    ['BORNOMALA', 9_000, 35_000],
+    ['TARUNNO', 4_000, 20_000],
+    ['APON', 1_700, 12_000],
+    ['SCRATCH100', 6_000, 20_000],
+  ],
+}
+
+function inventoryLines(scope: InventoryScope): Inventory['lines'] {
+  const onHand = new Map([
+    ...stockCountsFor(KEEPER[scope], 'sim'),
+    ...stockCountsFor(KEEPER[scope], 'product'),
+  ])
+  return LEVELS[scope].map(([code, allocated, reorderLevel]) => {
+    const product = LIFTING_PRODUCTS.find((p) => p.code === code)
+    if (!product) throw new Error(`unknown product ${code}`)
+    return {
+      productCode: code,
+      productName: product.name,
+      onHand: onHand.get(code) ?? 0,
+      allocated,
+      reorderLevel,
+    }
+  })
 }
 
 export async function getInventory(scope: InventoryScope): Promise<Inventory> {
@@ -389,21 +515,7 @@ export async function getInventory(scope: InventoryScope): Promise<Inventory> {
     location: central
       ? { bn: 'কেন্দ্রীয় গুদাম, ঢাকা', en: 'Central warehouse, Dhaka' }
       : { bn: 'ঢাকা জোনাল গুদাম', en: 'Dhaka zonal warehouse' },
-    lines: central
-      ? [
-          inventoryLine('AGNI', 48_500, 9_200, 20_000),
-          inventoryLine('BORNOMALA', 31_000, 4_100, 20_000),
-          inventoryLine('TARUNNO', 18_400, 6_600, 20_000),
-          inventoryLine('APON', 9_800, 1_200, 10_000),
-          inventoryLine('SCRATCH100', 120_000, 18_000, 50_000),
-        ]
-      : [
-          inventoryLine('AGNI', 6_200, 1_300, 3_000),
-          inventoryLine('BORNOMALA', 2_400, 900, 3_000),
-          inventoryLine('TARUNNO', 4_100, 600, 3_000),
-          inventoryLine('APON', 1_150, 200, 1_500),
-          inventoryLine('SCRATCH100', 22_000, 5_000, 10_000),
-        ],
+    lines: inventoryLines(scope),
     movements: [
       { at: daysAgo(0, 10), reference: 'CHL-2026-0881', productCode: 'AGNI', quantity: 1000, direction: 'out' },
       { at: daysAgo(1, 9), reference: 'ERP-INV-2026-3298', productCode: 'APON', quantity: 200, direction: 'out' },
@@ -485,7 +597,7 @@ function allocate(body: NewSrAllocation): SrAllocation {
 
 /** Test hook — resets module state between cases. */
 export function __resetLiftingMock(): void {
-  requests = seed()
+  requests = seedAll()
   settled.clear()
   allocationSequence = 40
 }

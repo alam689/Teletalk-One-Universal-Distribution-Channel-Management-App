@@ -49,7 +49,8 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
   const rows = (data: Requisition[]) =>
     mode === 'raise'
       ? data.filter((r) => r.outletPosCode === posCode)
-      : data.filter((r) => r.stage === 'raised')
+      : // Nobody approves their own.
+        data.filter((r) => r.stage === 'raised' && r.outletPosCode !== posCode)
 
   const open = requisitions.data?.find((r) => r.id === selected) ?? null
 

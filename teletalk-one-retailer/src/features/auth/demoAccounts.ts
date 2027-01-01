@@ -26,6 +26,8 @@ type Draft = {
   stats: Session['stats']
 }
 
+// The warehouses hold the simStock of the staff who run them: the Dhaka zone's
+// is the same store for its in-charge and its inventory officer.
 // pendingApprovals is what the desks hold in lifting/liftingMock.ts and
 // ops/opsMock.ts; home/pendingApprovals.test.ts counts them.
 const DRAFTS: Draft[] = [
@@ -68,7 +70,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711204455',
     address: ['১০৫ মিরপুর রোড, ঢাকা-১২১৬', '105 Mirpur Road, Dhaka-1216'],
     enlistedOn: '2015-06-22',
-    stats: { balance: 842300.5, commissionToday: 4820.75, simStock: 9450, pendingApprovals: 2 },
+    stats: { balance: 842300.5, commissionToday: 4820.75, simStock: 9450, pendingApprovals: 3 },
   },
   {
     posCode: '30110001',
@@ -80,7 +82,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801715220011',
     address: ['বাড়ি ৭, রোড ১১, বনানী, ঢাকা-১২১৩', 'House 7, Road 11, Banani, Dhaka-1213'],
     enlistedOn: '2023-06-21',
-    stats: { balance: 48210.75, commissionToday: 640.5 },
+    stats: { balance: 48210.75, commissionToday: 640.5, pendingApprovals: 1 },
   },
   {
     posCode: '30120001',
@@ -92,7 +94,12 @@ const DRAFTS: Draft[] = [
     msisdn: '8801715330022',
     address: ['ব্লক সি, মিরপুর-১১, ঢাকা-১২১৬', 'Block C, Mirpur-11, Dhaka-1216'],
     enlistedOn: '2022-09-08',
-    stats: { balance: 15980.2, commissionToday: 1286.25, simStock: 940 },
+    stats: {
+      balance: 15980.2,
+      commissionToday: 1286.25,
+      simStock: 940,
+      pendingApprovals: 1,
+    },
   },
   {
     posCode: '30030001',
@@ -116,7 +123,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711889900',
     address: ['টেলিটক ভবন, ঢাকা', 'Teletalk Bhaban, Dhaka'],
     enlistedOn: '2014-09-01',
-    stats: { simStock: 128400, pendingApprovals: 2 },
+    stats: { simStock: 128400, pendingApprovals: 4 },
   },
   {
     posCode: '30050001',
@@ -140,7 +147,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711667788',
     address: ['কেন্দ্রীয় গুদাম, ঢাকা', 'Central Warehouse, Dhaka'],
     enlistedOn: '2016-11-30',
-    stats: { simStock: 486200, pendingApprovals: 2 },
+    stats: { simStock: 128400, pendingApprovals: 4 },
   },
   {
     posCode: '30070001',
@@ -176,7 +183,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711778899',
     address: ['কেন্দ্রীয় ইনভেন্টরি, ঢাকা', 'Central Inventory, Dhaka'],
     enlistedOn: '2012-10-14',
-    stats: { simStock: 2140000, pendingApprovals: 2 },
+    stats: { simStock: 2140000, pendingApprovals: 4 },
   },
   {
     posCode: '30100001',
@@ -188,7 +195,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711000001',
     address: ['আইটি ও বিলিং বিভাগ, ঢাকা', 'IT & Billing, Dhaka'],
     enlistedOn: '2010-01-01',
-    stats: { simStock: 2140000, pendingApprovals: 7 },
+    stats: { simStock: 2140000, pendingApprovals: 9 },
   },
 ]
 

@@ -35,7 +35,7 @@ describe('requisition', () => {
   it('will not approve more than was asked for', async () => {
     await renderAs(CSIM, <RequisitionPage mode="approve" />)
     const queue = await screen.findByRole('list')
-    await userEvent.click(within(queue).getAllByRole('button')[0])
+    await userEvent.click(within(queue).getByRole('button', { name: /RQ-2026-0027/ }))
 
     const field = await screen.findByLabelText('Scratch card ৳100')
     await userEvent.clear(field)
