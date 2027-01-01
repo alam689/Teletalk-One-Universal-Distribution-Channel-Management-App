@@ -1,0 +1,99 @@
+name: Deploy to GitHub Pages
+
+# Publishes both frontends as one Pages site, each a demo against the in-repo
+# mocks (no API is configured, and each app's env check logs loudly about it):
+#
+#   https://<owner>.github.io/<repo>/          retailer app
+#   https://<owner>.github.io/<repo>/portal/   management portal
+#
+# They are built in one workflow because a repository has a single Pages site
+# and every deploy replaces the whole of it. Each app still runs its own
+# `npm run verify` first, so a red build in either one blocks the deploy rather
+# than publishing something nobody checked.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'teletalk-one-retailer/**'
+      - 'teletalk-one-web/**'
+      - '.github/workflows/pages.yml'
+      - 'scripts/compose-pages.mjs'
+  # So a deploy can be re-run from the Actions tab without an empty commit.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time. `cancel-in-progress: false` because cancelling a deploy
+# halfway can leave Pages serving a half-uploaded artifact.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            teletalk-one-retailer/package-lock.json
+            teletalk-one-web/package-lock.json
+
+      # ── Retailer app → site root ─────────────────────────────────────────
+      - name: Retailer — install
+        working-directory: teletalk-one-retailer
+        run: npm ci
+
+      - name: Retailer — verify
+        working-directory: teletalk-one-retailer
+        run: npm run verify
+
+      - name: Retailer — export web
+        working-directory: teletalk-one-retailer
+        env:
+          # See app.config.js — this variable is the only thing that switches
+          # the sub-path on.
+          EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
+        run: npm run build:pages
+
+      # ── Management portal → /portal/ ─────────────────────────────────────
+      - name: Portal — install
+        working-directory: teletalk-one-web
+        run: npm ci
+
+      # Typecheck, i18n, CSS imports, contract, contrast, lint, tests, build.
+      - name: Portal — verify
+        working-directory: teletalk-one-web
+        run: npm run verify
+
+      - name: Portal — build for Pages
+        working-directory: teletalk-one-web
+        env:
+          # Read by vite.config.ts; the router takes its basename from it too.
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/portal/
+        run: npx vite build
+
+      - name: Assemble site
+        run: node scripts/compose-pages.mjs ${{ github.event.repository.name }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
