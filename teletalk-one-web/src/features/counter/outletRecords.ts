@@ -156,7 +156,7 @@ export function duesFor(posCode: string | null): Outstanding {
 
 /* ----------------------------- transactions ----------------------------- */
 
-const AWAITING_DONOR = {
+export const AWAITING_DONOR = {
   bn: 'দাতা অপারেটরের অনুমোদনের অপেক্ষায়।',
   en: 'Awaiting the donor operator’s clearance.',
 }
@@ -283,19 +283,33 @@ const LEDGERS: Record<string, () => LedgerEntry[]> = {
   ],
 }
 
-/** What was sold since the app was opened, newest first, by whose till it is. */
-const sold = new Map<string, LedgerEntry[]>()
+/** A ledger row, and which SIM or product it was. */
+export type Sale = LedgerEntry & { productCode?: string }
+
+/** What was done since the app was opened, newest first, by whose till it is. */
+const sold = new Map<string, Sale[]>()
 
 /** An admin has no till of its own, so it sells from the retailer's. */
 export const tillOf = (posCode: string | null): string =>
   posCode && LEDGERS[posCode] ? posCode : '20060794'
 
-export const soldSince = (posCode: string | null): LedgerEntry[] =>
-  sold.get(tillOf(posCode)) ?? []
+export const soldSince = (posCode: string | null): Sale[] => sold.get(tillOf(posCode)) ?? []
 
-export function recordSale(posCode: string | null, sale: LedgerEntry): void {
+export function recordSale(posCode: string | null, sale: Sale): void {
   sold.set(tillOf(posCode), [sale, ...soldSince(posCode)])
 }
+
+/** Airtime and products are paid for from the wallet; a SIM is already owned. */
+export const paidFromWallet = (row: LedgerEntry): boolean =>
+  row.kind === 'recharge' || row.kind === 'productSell'
+
+/** Each of these hands the customer a SIM off the shelf. */
+const USES_SIM: LedgerEntry['kind'][] = ['activation', 'replacement', 'portIn']
+
+export const simsUsedSince = (posCode: string, productCode: string): number =>
+  soldSince(posCode).filter(
+    (sale) => USES_SIM.includes(sale.kind) && sale.productCode === productCode,
+  ).length
 
 /** Test hook — resets module state between cases. */
 export function __resetSales(): void {

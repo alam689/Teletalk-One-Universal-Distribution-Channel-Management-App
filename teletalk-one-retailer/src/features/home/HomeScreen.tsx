@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useIsFocused, useNavigation } from '@react-navigation/native'
@@ -73,6 +73,20 @@ export function HomeScreen() {
     stock.reload()
     due.reload()
   }, [commission, stock, due])
+
+  // The tab stays mounted, so a sale made on another screen has to ask for
+  // these again. New session figures are what says one went through.
+  const readFor = useRef(session.stats)
+  const refreshSales = useRef(() => {})
+  refreshSales.current = () => {
+    commission.reload()
+    stock.reload()
+  }
+  useEffect(() => {
+    if (readFor.current === session.stats) return
+    readFor.current = session.stats
+    refreshSales.current()
+  }, [session.stats])
 
   const groups = useMemo(() => menuFor(can), [can])
   const featured = useMemo(() => quickActions(can), [can])

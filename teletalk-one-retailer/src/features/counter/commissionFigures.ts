@@ -1,5 +1,6 @@
 import { findAccount } from '../auth/demoAccounts'
 import type { CommissionSummary, Period } from './counterTypes'
+import { soldSince, type Sale } from './outletRecords'
 
 /**
  * Mock commission, per demo account.
@@ -204,7 +205,51 @@ function combine(all: CommissionFigures[]): CommissionFigures {
   }
 }
 
+const RECHARGE_RATE = 0.035
+/** The running campaign; see `getCampaigns`. */
+const TARUNNO_EXTRA = 20
+
+/** What one sale earns: the outlet's own going rate, as its lines already pay. */
+function commissionOn(posCode: string, sale: Sale): number {
+  if (sale.kind === 'recharge') return sum([(sale.amount ?? 0) * RECHARGE_RATE])
+  const line = BY_POS[posCode].summary.today.lines.find((l) => l.code === sale.kind)
+  if (!line) return 0
+  const extra = sale.kind === 'activation' && sale.productCode === 'TARUNNO'
+  return sum([line.amount / line.count, extra ? TARUNNO_EXTRA : 0])
+}
+
+export const commissionSince = (posCode: string): number =>
+  sum(soldSince(posCode).map((sale) => commissionOn(posCode, sale)))
+
+/** The stated figures plus what was sold since the app was opened. */
+function figuresOf(posCode: string): CommissionFigures {
+  const stated = BY_POS[posCode]
+  const sales = soldSince(posCode)
+  if (sales.length === 0) return stated
+  const earned = commissionSince(posCode)
+  const grow = (s: CommissionSummary): CommissionSummary =>
+    summary(
+      s.period,
+      s.paid,
+      sum([s.pending, earned]),
+      s.lines.map((l) => {
+        const same = sales.filter((sale) => sale.kind === l.code)
+        return {
+          ...l,
+          count: l.count + same.length,
+          amount: sum([l.amount, ...same.map((sale) => commissionOn(posCode, sale))]),
+        }
+      }),
+    )
+  const { today, week, month } = stated.summary
+  const [running, ...closed] = stated.statement
+  return {
+    summary: { today: grow(today), week: grow(week), month: grow(month) },
+    statement: [{ ...running, earned: sum([running.earned, earned]) }, ...closed],
+  }
+}
+
 export function commissionFiguresFor(posCode: string | null): CommissionFigures {
-  const seen = outletsSeenBy(posCode).map((pos) => BY_POS[pos])
+  const seen = outletsSeenBy(posCode).map(figuresOf)
   return seen.length === 1 ? seen[0] : combine(seen)
 }

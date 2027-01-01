@@ -1,8 +1,8 @@
 import { env } from '../env'
 import { outbox, type OutboxEntry } from '../lib/outbox'
 import { sendMock as sendCounterMutation } from '../features/activation/activationMock'
-import { findAccount, setLiveStats } from '../features/auth/demoAccounts'
-import { balanceOf } from '../features/ops/moneyFigures'
+import { setLiveStats } from '../features/auth/demoAccounts'
+import { liveFiguresFor } from '../features/ops/liveFigures'
 import { handleOpsMutation } from '../features/ops/opsMock'
 
 /**
@@ -29,9 +29,5 @@ function route(entry: OutboxEntry): Promise<unknown> {
 export function installMockTransport(): void {
   if (!env.useMockApi) return
   outbox.setTransport(route)
-  setLiveStats((posCode) =>
-    findAccount(posCode)?.session.stats.balance === undefined
-      ? {}
-      : { balance: balanceOf(posCode) },
-  )
+  setLiveStats(liveFiguresFor)
 }

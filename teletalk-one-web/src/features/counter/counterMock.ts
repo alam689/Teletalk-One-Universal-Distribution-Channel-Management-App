@@ -5,7 +5,7 @@ import { findAccount } from '../auth/demoAccounts'
 import { commissionFiguresFor } from './commissionFigures'
 import { campaignFiguresFor, salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
 import { notificationsFor } from './notificationFigures'
-import { duesFor, ledgerFor } from './outletRecords'
+import { duesFor, ledgerFor, OUTLET_POS, simsUsedSince } from './outletRecords'
 import type {
   Campaign,
   CommissionStatement,
@@ -109,20 +109,28 @@ export function stockCountsFor(posCode: string | null, type: StockType): Map<str
     type,
     batches.map((b) => b.count),
   )
-  return new Map(batches.map((b, i) => [b.productCode, counts[i]]))
+  // Only an outlet hands out SIMs; the staff who oversee it keep their own.
+  const pos = posCode ?? '20060794'
+  const used = (code: string) =>
+    type === 'sim' && OUTLET_POS.includes(pos) ? simsUsedSince(pos, code) : 0
+  return new Map(
+    batches.map((b, i) => [b.productCode, Math.max(0, counts[i] - used(b.productCode))]),
+  )
 }
 
 export async function getStock(type: StockType): Promise<Stock> {
   await delay(600)
   const batches = type === 'sim' ? SIM_BATCHES : PRODUCT_BATCHES
-  const { total, lowThreshold, counts } = stockFiguresFor(
-    signedInPos(),
+  const pos = signedInPos()
+  const counts = [...stockCountsFor(pos, type).values()]
+  const { lowThreshold } = stockFiguresFor(
+    pos,
     type,
     batches.map((b) => b.count),
   )
   return {
     type,
-    total,
+    total: counts.reduce((a, b) => a + b, 0),
     lowThreshold,
     batches: batches.map((b, i) => ({
       ...b,

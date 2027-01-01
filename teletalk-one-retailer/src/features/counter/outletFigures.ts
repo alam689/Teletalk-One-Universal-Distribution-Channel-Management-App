@@ -1,5 +1,6 @@
 import { findAccount } from '../auth/demoAccounts'
 import { commissionFiguresFor, outletsSeenBy } from './commissionFigures'
+import { soldSince, type Sale } from './outletRecords'
 import type { Campaign, Period, SalesPoint, StockType, TargetLine } from './counterTypes'
 
 /**
@@ -63,6 +64,17 @@ const SHAPE = [7, 4, 9, 12, 6, 3, 11, 8, 5, 10]
 const sold = (posCode: string | null, period: Period, code: string): number =>
   commissionFiguresFor(posCode).summary[period].lines.find((l) => l.code === code)?.count ?? 0
 
+const since = (posCode: string | null): Sale[] => outletsSeenBy(posCode).flatMap(soldSince)
+
+/** Recharges at the average, except today's new ones, whose amount is known. */
+const rechargeValue = (posCode: string | null, count: number): number =>
+  since(posCode)
+    .filter((sale) => sale.kind === 'recharge')
+    .reduce(
+      (total, sale) => total + (sale.amount ?? 0) - AVERAGE_RECHARGE,
+      count * AVERAGE_RECHARGE,
+    )
+
 /** Thirty days ending today. The last one is "today" and the last seven "week". */
 function daily(posCode: string | null, code: string): number[] {
   const [today, week, month] = (['today', 'week', 'month'] as const).map((p) =>
@@ -78,14 +90,18 @@ export function salesFiguresFor(posCode: string | null, period: Period) {
   const recharges = daily(posCode, 'recharge')
   // A month is charted as its last fortnight; the totals cover all of it.
   const days = { today: 1, week: 7, month: 14 }[period]
-  const points: Omit<SalesPoint, 'day'>[] = activations.slice(-days).map((count, i) => ({
-    activations: count,
-    rechargeAmount: recharges.slice(-days)[i] * AVERAGE_RECHARGE,
-  }))
+  const points: Omit<SalesPoint, 'day'>[] = activations.slice(-days).map((count, i) => {
+    const recharged = recharges.slice(-days)[i]
+    return {
+      activations: count,
+      rechargeAmount:
+        i === days - 1 ? rechargeValue(posCode, recharged) : recharged * AVERAGE_RECHARGE,
+    }
+  })
   return {
     activations: sold(posCode, period, 'activation'),
     recharges: sold(posCode, period, 'recharge'),
-    rechargeAmount: sold(posCode, period, 'recharge') * AVERAGE_RECHARGE,
+    rechargeAmount: rechargeValue(posCode, sold(posCode, period, 'recharge')),
     commission: commissionFiguresFor(posCode).summary[period].total,
     points,
   }
@@ -116,7 +132,7 @@ export function targetFiguresFor(
     },
     recharge: {
       target: target('recharge'),
-      achieved: sold(posCode, 'month', 'recharge') * AVERAGE_RECHARGE,
+      achieved: rechargeValue(posCode, sold(posCode, 'month', 'recharge')),
     },
     productSell: {
       target: target('productSell'),
@@ -141,11 +157,14 @@ export function campaignFiguresFor(
 ): Record<'tarunno' | 'recharge', NonNullable<Campaign['progress']>> {
   const { activation, recharge } = targetFiguresFor(posCode)
   const tarunno = Math.round(activation.target * 0.4)
+  const activated = since(posCode).filter((sale) => sale.kind === 'activation')
+  const activatedTarunno = activated.filter((sale) => sale.productCode === 'TARUNNO')
   const goal = overOutlets(posCode, (pos) => RECHARGE_GOAL[pos])
   return {
     tarunno: {
       target: tarunno,
-      achieved: Math.round(activation.achieved * 0.31),
+      achieved:
+        Math.round((activation.achieved - activated.length) * 0.31) + activatedTarunno.length,
       rewardAmount: tarunno * TARUNNO_BONUS,
     },
     recharge: {

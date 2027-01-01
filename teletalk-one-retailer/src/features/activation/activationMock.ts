@@ -2,7 +2,15 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { outletsSeenBy } from '../counter/commissionFigures'
-import { __resetSales, ledgerFor, nameOf, recordSale } from '../counter/outletRecords'
+import { stockCountsFor } from '../counter/counterMock'
+import {
+  __resetSales,
+  AWAITING_DONOR,
+  ledgerFor,
+  nameOf,
+  recordSale,
+  tillOf,
+} from '../counter/outletRecords'
 import { balanceOf } from '../ops/moneyFigures'
 import {
   NID_SIM_LIMIT,
@@ -190,6 +198,20 @@ function assignMsisdn(simSerial: string): string {
   return `0151${tail.slice(-7)}`
 }
 
+/** The plan chosen, or for a bare SIM the box its serial says it came from. */
+function simOf(req: TransactionRequest): string {
+  const box = Number(req.simSerial?.[6]) - 5
+  return req.productCode || (PRODUCTS[box] ?? PRODUCTS[0]).code
+}
+
+function takeSim(req: TransactionRequest): string {
+  const code = simOf(req)
+  if (stockCountsFor(tillOf(signedInPos()), 'sim').get(code) === 0) {
+    throw new ApiError('notFound', 404, 'simNotInStock')
+  }
+  return code
+}
+
 async function activate(req: TransactionRequest): Promise<TransactionResult> {
   await delay(1200)
 
@@ -200,12 +222,23 @@ async function activate(req: TransactionRequest): Promise<TransactionResult> {
     throw new ApiError('forbidden', 403, 'biometricMismatch')
   }
 
-  return {
+  const productCode = takeSim(req)
+  const result: TransactionResult = {
     transactionId: reference('ACT'),
     msisdn: req.msisdn || assignMsisdn(serial),
     status: 'active',
     completedAt: new Date().toISOString(),
   }
+  recordSale(signedInPos(), {
+    id: result.transactionId,
+    kind: 'activation',
+    msisdn: result.msisdn,
+    amount: PRODUCTS.find((p) => p.code === productCode)?.price,
+    at: result.completedAt,
+    state: 'settled',
+    productCode,
+  })
+  return result
 }
 
 async function amend(req: TransactionRequest): Promise<TransactionResult> {
@@ -230,12 +263,27 @@ async function amend(req: TransactionRequest): Promise<TransactionResult> {
   // customer about a transaction that takes days.
   const slow = ['portIn', 'portOut', 'ownership'].includes(req.kind)
 
-  return {
+  const productCode =
+    req.kind === 'replacement' || req.kind === 'portIn' ? takeSim(req) : undefined
+  const result: TransactionResult = {
     transactionId: reference(PREFIX[req.kind] ?? 'TXN'),
     msisdn,
     status: slow ? 'pendingVerification' : 'active',
     completedAt: new Date().toISOString(),
   }
+  // A number leaving is on the MNP screen; the ledger has no kind for it.
+  if (req.kind !== 'portOut') {
+    recordSale(signedInPos(), {
+      id: result.transactionId,
+      kind: req.kind,
+      msisdn,
+      at: result.completedAt,
+      state: slow ? 'pending' : 'settled',
+      note: req.kind === 'portIn' ? AWAITING_DONOR : undefined,
+      productCode,
+    })
+  }
+  return result
 }
 
 async function recharge(req: RechargeRequest): Promise<RechargeResult> {

@@ -1,12 +1,13 @@
 import { findAccount } from '../auth/demoAccounts'
 import { statementLinesFor } from '../counter/counterMock'
-import { commissionFiguresFor } from '../counter/commissionFigures'
+import { commissionFiguresFor, commissionSince } from '../counter/commissionFigures'
 import { salesFiguresFor } from '../counter/outletFigures'
 import {
   duesFor,
   ledgerFor,
   nameOf,
   OUTLET_POS,
+  paidFromWallet,
   soldSince,
   tillOf,
 } from '../counter/outletRecords'
@@ -43,7 +44,11 @@ export function walletFor(posCode: string | null): Wallet {
   const { summary, statement } = commissionFiguresFor(pos)
 
   // A product sold over the counter is paid for from the wallet as well.
-  const fromWallet = new Set(soldSince(pos).map((row) => row.id))
+  const fromWallet = new Set(
+    soldSince(pos)
+      .filter(paidFromWallet)
+      .map((row) => row.id),
+  )
   const moves: Omit<WalletEntry, 'balanceAfter'>[] = [
     ...ledgerFor(pos)
       .filter(
@@ -94,7 +99,9 @@ export function walletFor(posCode: string | null): Wallet {
 /** The home screen's opening TeleCharge balance, less what was sold since. */
 export function balanceOf(posCode: string | null): number {
   const opening = findAccount(tillOf(posCode))?.session.stats.balance ?? 0
-  const spent = soldSince(posCode).reduce((total, sale) => total + (sale.amount ?? 0), 0)
+  const spent = soldSince(posCode)
+    .filter(paidFromWallet)
+    .reduce((total, sale) => total + (sale.amount ?? 0), 0)
   return Math.round((opening - spent) * 100) / 100
 }
 
@@ -107,14 +114,25 @@ function grossFor(posCode: string): number {
   return rechargeAmount + activations * 200 + products * 500
 }
 
+/** The same, for what was sold since the app was opened. */
+const grossSince = (posCode: string): number =>
+  soldSince(posCode).reduce((total, sale) => {
+    const worth = { activation: 200, productSell: 500, recharge: sale.amount ?? 0 }
+    return total + (worth[sale.kind as keyof typeof worth] ?? 0)
+  }, 0)
+
 function settlementsOf(posCode: string): Settlement[] {
   const { statement } = commissionFiguresFor(posCode)
   const gross = grossFor(posCode)
+  // Today's sales belong to this month and must not move a closed one.
+  const before = gross - grossSince(posCode)
+  const earnedBefore = statement[0].earned - commissionSince(posCode)
+  const perTaka = (i: number) => (i === 0 ? gross / statement[0].earned : before / earnedBefore)
   return statementLinesFor(posCode).map((line, i) => ({
     id: statement[i].ref,
     period: line.label,
     // Earlier months sold in proportion to what they earned.
-    grossSales: Math.round((gross * line.earned) / statement[0].earned / 100) * 100,
+    grossSales: Math.round((perTaka(i) * line.earned) / 100) * 100,
     commission: line.earned,
     // The statement credits every month in full, so nothing was withheld.
     deductions: 0,

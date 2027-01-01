@@ -4,7 +4,7 @@ import { sendMock as sendCounterMutation } from '../features/activation/activati
 import { handleLiftingMutation } from '../features/lifting/liftingMock'
 import { handleOpsMutation } from '../features/ops/opsMock'
 import { findAccount, setLiveStats } from '../features/auth/demoAccounts'
-import { balanceOf } from '../features/ops/moneyFigures'
+import { liveFiguresFor } from '../features/ops/liveFigures'
 import { pendingFor } from './pendingFigures'
 import { handleChannelMutation } from '../features/channel/channelMock'
 
@@ -41,10 +41,10 @@ export function installMockTransport(): void {
   outbox.setTransport(route)
   // Only the figures an account's home screen already shows.
   setLiveStats((posCode) => {
-    const opening = findAccount(posCode)?.session.stats
+    const shown = findAccount(posCode)?.session.stats
     return {
-      ...(opening?.balance !== undefined && { balance: balanceOf(posCode) }),
-      ...(opening?.pendingApprovals !== undefined && { pendingApprovals: pendingFor(posCode) }),
+      ...liveFiguresFor(posCode),
+      ...(shown?.pendingApprovals !== undefined && { pendingApprovals: pendingFor(posCode) }),
     }
   })
 }
