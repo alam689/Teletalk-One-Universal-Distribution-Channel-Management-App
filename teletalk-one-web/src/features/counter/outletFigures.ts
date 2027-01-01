@@ -1,13 +1,14 @@
 import { findAccount } from '../auth/demoAccounts'
-import { commissionFiguresFor } from './commissionFigures'
-import type { Period, SalesPoint, StockType, TargetLine } from './counterTypes'
+import { commissionFiguresFor, outletsSeenBy } from './commissionFigures'
+import type { Campaign, Period, SalesPoint, StockType, TargetLine } from './counterTypes'
 
 /**
  * Mock stock, sales and targets, per demo account.
  *
  * Derived rather than typed out: stock adds up to the `simStock` on the
  * account's home screen, and sales are the counts its commission is paid on.
- * An account that states neither reads the retailer's.
+ * Those who oversee outlets read all of their sales and targets added together.
+ * An account that states no stock reads the retailer's.
  */
 
 /** Splits a whole number by weight, so the parts always add back up to it. */
@@ -90,26 +91,67 @@ export function salesFiguresFor(posCode: string | null, period: Period) {
   }
 }
 
-const RETAILER_TARGET = { activation: 150, recharge: 120_000, productSell: 40 }
-const TARGET_BY_POS: Record<string, typeof RETAILER_TARGET> = {
+type Targets = Record<'activation' | 'recharge' | 'productSell', number>
+
+const TARGET_BY_POS: Record<string, Targets> = {
+  '20060794': { activation: 150, recharge: 120_000, productSell: 40 },
   '30020001': { activation: 1800, recharge: 1_300_000, productSell: 250 },
   '30110001': { activation: 200, recharge: 250_000, productSell: 25 },
   '30120001': { activation: 480, recharge: 350_000, productSell: 50 },
 }
 
+/** Adds up one figure over every outlet the account sees. */
+const overOutlets = (posCode: string | null, figure: (pos: string) => number): number =>
+  outletsSeenBy(posCode).reduce((total, pos) => total + figure(pos), 0)
+
 export function targetFiguresFor(
   posCode: string | null,
-): Record<keyof typeof RETAILER_TARGET, Pick<TargetLine, 'target' | 'achieved'>> {
-  const target = (posCode && TARGET_BY_POS[posCode]) || RETAILER_TARGET
+): Record<keyof Targets, Pick<TargetLine, 'target' | 'achieved'>> {
+  const target = (code: keyof Targets) =>
+    overOutlets(posCode, (pos) => TARGET_BY_POS[pos][code])
   return {
-    activation: { target: target.activation, achieved: sold(posCode, 'month', 'activation') },
+    activation: {
+      target: target('activation'),
+      achieved: sold(posCode, 'month', 'activation'),
+    },
     recharge: {
-      target: target.recharge,
+      target: target('recharge'),
       achieved: sold(posCode, 'month', 'recharge') * AVERAGE_RECHARGE,
     },
     productSell: {
-      target: target.productSell,
+      target: target('productSell'),
       achieved: sold(posCode, 'month', 'productSell'),
+    },
+  }
+}
+
+/* ------------------------------- campaigns ------------------------------- */
+
+const TARUNNO_BONUS = 20
+const RECHARGE_GOAL: Record<string, number> = {
+  '20060794': 100_000,
+  '30020001': 1_200_000,
+  '30110001': 250_000,
+  '30120001': 350_000,
+}
+
+/** Campaign progress, out of the same sales the other reports count. */
+export function campaignFiguresFor(
+  posCode: string | null,
+): Record<'tarunno' | 'recharge', NonNullable<Campaign['progress']>> {
+  const { activation, recharge } = targetFiguresFor(posCode)
+  const tarunno = Math.round(activation.target * 0.4)
+  const goal = overOutlets(posCode, (pos) => RECHARGE_GOAL[pos])
+  return {
+    tarunno: {
+      target: tarunno,
+      achieved: Math.round(activation.achieved * 0.31),
+      rewardAmount: tarunno * TARUNNO_BONUS,
+    },
+    recharge: {
+      target: goal,
+      achieved: recharge.achieved,
+      rewardAmount: goal * 0.025,
     },
   }
 }

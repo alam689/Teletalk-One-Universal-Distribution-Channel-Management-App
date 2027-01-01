@@ -1,6 +1,8 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { distanceMetres } from '../../lib/geo'
+import { findAccount } from '../auth/demoAccounts'
+import { nameOf } from '../counter/outletRecords'
 import type {
   ChannelUser,
   DeviceRecord,
@@ -35,7 +37,7 @@ const minutesAgo = (m: number): string => new Date(Date.now() - m * 60_000).toIS
 const OUTLETS = [
   {
     posCode: '20060794',
-    name: { bn: 'সিম ট্রেড কমিউনিকেশন', en: 'SIM Trade Communication' },
+    name: nameOf('20060794'),
     lat: 23.8069,
     lng: 90.3687,
   },
@@ -200,10 +202,14 @@ function updateProvision(body: ProvisionUpdate): RetailerProvision {
 
 /* --------------------------------- users -------------------------------- */
 
+/** The person signed in at a staff code, as their own profile names them. */
+const personAt = (posCode: string) =>
+  findAccount(posCode)?.session.ownerName ?? nameOf(posCode)
+
 let users: ChannelUser[] = [
   {
     posCode: '30020001',
-    name: { bn: 'রহমান টেলিকম', en: 'Rahman Telecom' },
+    name: nameOf('30020001'),
     role: 'dealer',
     territory: { bn: 'মিরপুর-১০', en: 'Mirpur-10' },
     status: 'active',
@@ -211,7 +217,7 @@ let users: ChannelUser[] = [
   },
   {
     posCode: '30030001',
-    name: { bn: 'কামরুল হাসান', en: 'Kamrul Hasan' },
+    name: personAt('30030001'),
     role: 'fieldOfficer',
     territory: { bn: 'মিরপুর', en: 'Mirpur' },
     status: 'active',
@@ -219,7 +225,7 @@ let users: ChannelUser[] = [
   },
   {
     posCode: '30010001',
-    name: { bn: 'জাহিদুল ইসলাম', en: 'Zahidul Islam' },
+    name: personAt('30010001'),
     role: 'sr',
     territory: { bn: 'মিরপুর-১০', en: 'Mirpur-10' },
     status: 'active',
@@ -227,7 +233,7 @@ let users: ChannelUser[] = [
   },
   {
     posCode: '30040001',
-    name: { bn: 'নাসরিন আক্তার', en: 'Nasrin Akter' },
+    name: personAt('30040001'),
     role: 'zonal',
     territory: { bn: 'ঢাকা জোন', en: 'Dhaka zone' },
     status: 'active',
@@ -273,21 +279,21 @@ export async function getTerritories(): Promise<TerritoryNode[]> {
       name: { bn: 'ঢাকা জোন', en: 'Dhaka zone' },
       kind: 'zone',
       outlets: 212,
-      ownerName: { bn: 'নাসরিন আক্তার', en: 'Nasrin Akter' },
+      ownerName: personAt('30040001'),
       children: [
         {
           code: 'TR-MIR10',
           name: { bn: 'মিরপুর-১০', en: 'Mirpur-10' },
           kind: 'territory',
           outlets: 64,
-          ownerName: { bn: 'কামরুল হাসান', en: 'Kamrul Hasan' },
+          ownerName: personAt('30030001'),
           children: [
             {
               code: 'RT-MIR10-A',
               name: { bn: 'রুট এ', en: 'Route A' },
               kind: 'route',
               outlets: 22,
-              ownerName: { bn: 'জাহিদুল ইসলাম', en: 'Zahidul Islam' },
+              ownerName: personAt('30010001'),
             },
             {
               code: 'RT-MIR10-B',

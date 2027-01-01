@@ -2,7 +2,7 @@ import { toBengaliDigits } from '../../i18n/format'
 import { ApiError } from '../../lib/http'
 import { signedInPos } from '../auth/authMock'
 import { commissionFiguresFor } from './commissionFigures'
-import { salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
+import { campaignFiguresFor, salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
 import { duesFor, ledgerFor } from './outletRecords'
 import type {
   Campaign,
@@ -141,7 +141,7 @@ const MONTHS = [
   'ডিসে',
 ]
 
-function monthLabel(offset: number): { period: string; label: { bn: string; en: string } } {
+export function monthLabel(offset: number): { period: string; label: { bn: string; en: string } } {
   const d = new Date()
   d.setDate(1)
   d.setMonth(d.getMonth() - offset)
@@ -233,6 +233,7 @@ export async function getTarget(): Promise<TargetSummary> {
 
 export async function getCampaigns(): Promise<Campaign[]> {
   await delay(520)
+  const progress = campaignFiguresFor(signedInPos())
   return [
     {
       id: 'CMP-2026-018',
@@ -244,19 +245,19 @@ export async function getCampaigns(): Promise<Campaign[]> {
       startsOn: daysAgo(12),
       endsOn: daysAgo(-18),
       enrolled: true,
-      progress: { target: 60, achieved: 41, rewardAmount: 1_200 },
+      progress: progress.tarunno,
     },
     {
       id: 'CMP-2026-017',
       name: { bn: 'ঈদ রিচার্জ ক্যাম্পেইন', en: 'Eid recharge campaign' },
       body: {
-        bn: 'মাসে ৳১,০০,০০০ রিচার্জ করলে ৳২,৫০০ বোনাস।',
-        en: '৳2,500 bonus on ৳100,000 of recharge in the month.',
+        bn: 'মাসের রিচার্জ লক্ষ্য পূরণ করলে বাড়তি বোনাস।',
+        en: 'An extra bonus for reaching your recharge goal for the month.',
       },
       startsOn: daysAgo(20),
       endsOn: daysAgo(-9),
       enrolled: true,
-      progress: { target: 100_000, achieved: 96_400, rewardAmount: 2_500 },
+      progress: progress.recharge,
     },
     {
       id: 'CMP-2026-015',

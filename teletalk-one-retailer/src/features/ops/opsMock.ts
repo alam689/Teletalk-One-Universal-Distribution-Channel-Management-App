@@ -1,8 +1,10 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
+import { nameOf } from '../counter/outletRecords'
 import { getStock } from '../counter/counterMock'
 import { settlementsFor, walletFor } from './moneyFigures'
+import { performanceFor, subsidyFor } from './scoreFigures'
 import { CHANNEL_PRODUCTS as LIFTING_PRODUCTS } from './products'
 import type {
   Collection,
@@ -53,10 +55,7 @@ const product = (code: string) => {
 
 /* ----------------------------- requisition ------------------------------ */
 
-const OUTLET = {
-  posCode: '20060794',
-  name: { bn: 'সিম ট্রেড কমিউনিকেশন', en: 'SIM Trade Communication' },
-}
+const OUTLET = { posCode: '20060794', name: nameOf('20060794') }
 
 let requisitionSequence = 30
 
@@ -154,7 +153,7 @@ function createRequisition(body: NewRequisition & { actorPosCode: string }): Req
     id: `RQ-2026-${String(requisitionSequence++).padStart(4, '0')}`,
     stage: 'raised',
     outletPosCode: body.actorPosCode,
-    outletName: OUTLET.name,
+    outletName: nameOf(body.actorPosCode),
     raisedOn: new Date().toISOString(),
     lines,
     history: [
@@ -162,7 +161,7 @@ function createRequisition(body: NewRequisition & { actorPosCode: string }): Req
         at: new Date().toISOString(),
         action: 'create',
         actorPosCode: body.actorPosCode,
-        actorName: OUTLET.name,
+        actorName: nameOf(body.actorPosCode),
         note: body.note,
       },
     ],
@@ -299,7 +298,7 @@ function createComplaint(body: NewComplaint): Complaint {
     status: 'open',
     raisedOn: new Date().toISOString(),
     slaDueOn: hoursFromNow(category.slaHours),
-    updates: body.detail ? [{ at: new Date().toISOString(), by: OUTLET.name, note: body.detail }] : [],
+    updates: body.detail ? [{ at: new Date().toISOString(), by: nameOf(signedInPos() ?? OUTLET.posCode), note: body.detail }] : [],
   }
   complaints = [created, ...complaints]
   return created
@@ -335,38 +334,7 @@ export async function getSettlements(): Promise<Settlement[]> {
 
 export async function getSubsidy(): Promise<SubsidySummary> {
   await delay(520)
-  const items = [
-    {
-      code: 'ruralActivation',
-      label: { bn: 'গ্রামীণ অ্যাক্টিভেশন ভর্তুকি', en: 'Rural activation subsidy' },
-      basis: 'perActivation' as const,
-      rate: 30,
-      earned: 2_760,
-      status: 'pending' as const,
-    },
-    {
-      code: 'posmUpkeep',
-      label: { bn: 'পিওএসএম রক্ষণাবেক্ষণ', en: 'POSM upkeep' },
-      basis: 'monthly' as const,
-      rate: 500,
-      earned: 500,
-      status: 'paid' as const,
-    },
-    {
-      code: 'connectivity',
-      label: { bn: 'ইন্টারনেট ভাতা', en: 'Connectivity allowance' },
-      basis: 'monthly' as const,
-      rate: 300,
-      earned: 300,
-      status: 'paid' as const,
-    },
-  ]
-  return {
-    total: items.reduce((s, i) => s + i.earned, 0),
-    paid: items.filter((i) => i.status === 'paid').reduce((s, i) => s + i.earned, 0),
-    pending: items.filter((i) => i.status === 'pending').reduce((s, i) => s + i.earned, 0),
-    items,
-  }
+  return subsidyFor(signedInPos())
 }
 
 /* --------------------------- stock movements ---------------------------- */
@@ -393,7 +361,7 @@ function move(body: NewMovement): Movement {
     throw new ApiError('conflict', 409, 'destinationRequired')
   }
   // A transfer to yourself is a typo, and one that would quietly balance.
-  if (body.kind === 'transfer' && body.toPosCode === OUTLET.posCode) {
+  if (body.kind === 'transfer' && body.toPosCode === (signedInPos() ?? OUTLET.posCode)) {
     throw new ApiError('conflict', 409, 'destinationSameOutlet')
   }
   return {
@@ -472,42 +440,7 @@ export async function getCustomerProfile(msisdn: string): Promise<CustomerProfil
 
 export async function getPerformance(): Promise<Performance> {
   await delay(600)
-  return {
-    period: { bn: 'আগ ২০২৬', en: 'Aug 2026' },
-    overall: 78,
-    rank: 14,
-    ofOutlets: 212,
-    scores: [
-      {
-        code: 'activation',
-        label: { bn: 'অ্যাক্টিভেশন', en: 'Activation' },
-        score: 88,
-        max: 100,
-        trend: 'up',
-      },
-      {
-        code: 'recharge',
-        label: { bn: 'রিচার্জ', en: 'Recharge' },
-        score: 80,
-        max: 100,
-        trend: 'flat',
-      },
-      {
-        code: 'quality',
-        label: { bn: 'কেওয়াইসি মান', en: 'KYC quality' },
-        score: 94,
-        max: 100,
-        trend: 'up',
-      },
-      {
-        code: 'compliance',
-        label: { bn: 'সময়মতো জমা', en: 'On-time deposit' },
-        score: 52,
-        max: 100,
-        trend: 'down',
-      },
-    ],
-  }
+  return performanceFor(signedInPos())
 }
 
 /* ---------------------------- queued mutations --------------------------- */

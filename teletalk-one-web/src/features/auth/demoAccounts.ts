@@ -26,6 +26,8 @@ type Draft = {
   stats: Session['stats']
 }
 
+// pendingApprovals is what the desks hold in lifting/liftingMock.ts and
+// ops/opsMock.ts; home/pendingApprovals.test.ts counts them.
 const DRAFTS: Draft[] = [
   {
     posCode: '20060794',
@@ -54,7 +56,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801715330912',
     address: ['মিরপুর রুট ৪, ঢাকা', 'Mirpur Route 4, Dhaka'],
     enlistedOn: '2021-03-17',
-    stats: { simStock: 620, pendingApprovals: 3 },
+    stats: { simStock: 620 },
   },
   {
     posCode: '30020001',
@@ -66,7 +68,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711204455',
     address: ['১০৫ মিরপুর রোড, ঢাকা-১২১৬', '105 Mirpur Road, Dhaka-1216'],
     enlistedOn: '2015-06-22',
-    stats: { balance: 842300.5, commissionToday: 4820.75, simStock: 9450, pendingApprovals: 7 },
+    stats: { balance: 842300.5, commissionToday: 4820.75, simStock: 9450, pendingApprovals: 2 },
   },
   {
     posCode: '30110001',
@@ -102,7 +104,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711556677',
     address: ['টেলিটক জোনাল অফিস, ঢাকা', 'Teletalk Zonal Office, Dhaka'],
     enlistedOn: '2018-01-09',
-    stats: { pendingApprovals: 12 },
+    stats: { pendingApprovals: 2 },
   },
   {
     posCode: '30040001',
@@ -114,7 +116,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711889900',
     address: ['টেলিটক ভবন, ঢাকা', 'Teletalk Bhaban, Dhaka'],
     enlistedOn: '2014-09-01',
-    stats: { simStock: 128400, pendingApprovals: 24 },
+    stats: { simStock: 128400, pendingApprovals: 2 },
   },
   {
     posCode: '30050001',
@@ -126,7 +128,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711334455',
     address: ['টেলিটক ভবন, ঢাকা', 'Teletalk Bhaban, Dhaka'],
     enlistedOn: '2017-04-12',
-    stats: { pendingApprovals: 9 },
+    stats: { pendingApprovals: 3 },
   },
   {
     posCode: '30060001',
@@ -138,7 +140,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711667788',
     address: ['কেন্দ্রীয় গুদাম, ঢাকা', 'Central Warehouse, Dhaka'],
     enlistedOn: '2016-11-30',
-    stats: { simStock: 486200, pendingApprovals: 15 },
+    stats: { simStock: 486200, pendingApprovals: 2 },
   },
   {
     posCode: '30070001',
@@ -150,7 +152,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711223344',
     address: ['অর্থ ও হিসাব বিভাগ, ঢাকা', 'Finance & Accounts, Dhaka'],
     enlistedOn: '2013-02-18',
-    stats: { pendingApprovals: 31 },
+    stats: { pendingApprovals: 2 },
   },
   {
     posCode: '30080001',
@@ -162,7 +164,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711445566',
     address: ['টেলিটক ভবন, ঢাকা', 'Teletalk Bhaban, Dhaka'],
     enlistedOn: '2011-07-05',
-    stats: { pendingApprovals: 6 },
+    stats: { pendingApprovals: 1 },
   },
   {
     posCode: '30090001',
@@ -174,7 +176,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711778899',
     address: ['কেন্দ্রীয় ইনভেন্টরি, ঢাকা', 'Central Inventory, Dhaka'],
     enlistedOn: '2012-10-14',
-    stats: { simStock: 2140000, pendingApprovals: 18 },
+    stats: { simStock: 2140000, pendingApprovals: 2 },
   },
   {
     posCode: '30100001',
@@ -186,7 +188,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801711000001',
     address: ['আইটি ও বিলিং বিভাগ, ঢাকা', 'IT & Billing, Dhaka'],
     enlistedOn: '2010-01-01',
-    stats: { simStock: 2140000, pendingApprovals: 48 },
+    stats: { simStock: 2140000, pendingApprovals: 7 },
   },
 ]
 

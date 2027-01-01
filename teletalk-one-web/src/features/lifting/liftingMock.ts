@@ -1,5 +1,7 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
+import { findAccount } from '../auth/demoAccounts'
+import { duesFor, nameOf } from '../counter/outletRecords'
 import { forwardTransition, requestValue } from './liftingStates'
 import type {
   Inventory,
@@ -62,29 +64,32 @@ export const LIFTING_PRODUCTS: LiftingProduct[] = [
   },
 ]
 
-const DEALER = {
-  posCode: '30020001',
-  name: { bn: 'রহমান টেলিকম ডিস্ট্রিবিউশন', en: 'Rahman Telecom Distribution' },
-  zone: { bn: 'ঢাকা জোন', en: 'Dhaka zone' },
-  territory: { bn: 'মিরপুর-১০', en: 'Mirpur-10' },
+/** Names come from the account, so a desk and its home screen cannot disagree. */
+const accountOf = (posCode: string) => {
+  const account = findAccount(posCode)
+  if (!account) throw new ApiError('notFound', 404, 'outletNotFound')
+  return account.session
+}
+
+const raisedBy = (
+  posCode: string,
+): Pick<LiftingRequest, 'dealerPosCode' | 'dealerName' | 'zone' | 'territory'> => {
+  const { name, zone, territory } = accountOf(posCode)
+  return { dealerPosCode: posCode, dealerName: name, zone, territory }
 }
 
 const actor = (
   posCode: string,
-  bn: string,
-  en: string,
-  role: string,
-): Pick<LiftingEvent, 'actorPosCode' | 'actorName' | 'actorRole'> => ({
-  actorPosCode: posCode,
-  actorName: { bn, en },
-  actorRole: role,
-})
+): Pick<LiftingEvent, 'actorPosCode' | 'actorName' | 'actorRole'> => {
+  const { ownerName, role } = accountOf(posCode)
+  return { actorPosCode: posCode, actorName: ownerName, actorRole: role }
+}
 
-const DEALER_ACTOR = actor('30020001', 'রহমান টেলিকম', 'Rahman Telecom', 'dealer')
-const FO_ACTOR = actor('30030001', 'কামরুল হাসান', 'Kamrul Hasan', 'fieldOfficer')
-const ZONAL_ACTOR = actor('30040001', 'নাসরিন আক্তার', 'Nasrin Akter', 'zonal')
-const INVOICE_ACTOR = actor('30050001', 'তানভীর আহমেদ', 'Tanvir Ahmed', 'invoiceOfficer')
-const FNA_ACTOR = actor('30070001', 'সাবরিনা রহমান', 'Sabrina Rahman', 'revenueAssurance')
+const DEALER_ACTOR = actor('30020001')
+const FO_ACTOR = actor('30030001')
+const ZONAL_ACTOR = actor('30040001')
+const INVOICE_ACTOR = actor('30050001')
+const FNA_ACTOR = actor('30070001')
 
 function lines(spec: [string, number, number?][]): LiftingLine[] {
   return spec.map(([code, requested, approved]) => {
@@ -112,10 +117,7 @@ function makeRequest(
   const base: LiftingRequest = {
     id: `LR-2026-${String(sequence++).padStart(4, '0')}`,
     stage,
-    dealerPosCode: DEALER.posCode,
-    dealerName: DEALER.name,
-    zone: DEALER.zone,
-    territory: DEALER.territory,
+    ...raisedBy('30020001'),
     raisedOn: daysAgo(raisedDaysAgo),
     lines: requestLines,
     value: 0,
@@ -343,7 +345,7 @@ function create(body: NewLiftingRequest & ActorPayload): LiftingRequest {
       actorRole: body.actorRole,
       note: body.note,
     },
-  ])
+  ], raisedBy(body.actorPosCode))
   requests = [created, ...requests]
   return created
 }
@@ -418,16 +420,16 @@ export async function getSrRoute(): Promise<SrRoute> {
   await delay(550)
   return {
     srPosCode: '30010001',
-    srName: { bn: 'জাহিদুল ইসলাম', en: 'Zahidul Islam' },
+    srName: accountOf('30010001').ownerName,
     date: new Date().toISOString().slice(0, 10),
     stops: [
       {
         posCode: '20060794',
-        name: { bn: 'সিম ট্রেড কমিউনিকেশন', en: 'SIM Trade Communication' },
+        name: nameOf('20060794'),
         address: { bn: 'মিরপুর-১০, ঢাকা', en: 'Mirpur-10, Dhaka' },
         status: 'visited',
         lastVisitedOn: daysAgo(0, 9, 40),
-        outstanding: 0,
+        outstanding: duesFor('20060794').total,
       },
       {
         posCode: '20060801',

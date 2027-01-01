@@ -1,3 +1,4 @@
+import { findAccount } from '../auth/demoAccounts'
 import type { CommissionSummary, Period } from './counterTypes'
 
 /**
@@ -6,7 +7,8 @@ import type { CommissionSummary, Period } from './counterTypes'
  * Some accounts show "commission today" on their home screen, and that figure
  * has to be the one the commission screen itemises. So the amounts are keyed by
  * POS code, and `commissionFigures.test.ts` checks they agree with
- * `demoAccounts.ts` and add up. Every other role reads the retailer's.
+ * `demoAccounts.ts` and add up. Those who oversee outlets read all of them added
+ * together.
  */
 
 type Line = CommissionSummary['lines'][number]
@@ -152,12 +154,57 @@ const SUB_DEALER: CommissionFigures = {
   ],
 }
 
+const RETAILER_POS = '20060794'
+
 const BY_POS: Record<string, CommissionFigures> = {
+  [RETAILER_POS]: RETAILER,
   '30020001': DEALER,
   '30110001': ONLINE_DEALER,
   '30120001': SUB_DEALER,
 }
 
+/**
+ * Whose sales an account's figures are made of: an outlet's own, or all of them
+ * for those who oversee outlets. The sales rep has the retailer on their route.
+ */
+export function outletsSeenBy(posCode: string | null): string[] {
+  if (posCode && BY_POS[posCode]) return [posCode]
+  const role = posCode ? findAccount(posCode)?.role : undefined
+  return role && role !== 'sr' ? Object.keys(BY_POS) : [RETAILER_POS]
+}
+
+const PERIODS: Period[] = ['today', 'week', 'month']
+const sum = (ns: number[]) => Math.round(ns.reduce((a, b) => a + b, 0) * 100) / 100
+
+function combine(all: CommissionFigures[]): CommissionFigures {
+  const merge = (period: Period): CommissionSummary => {
+    const parts = all.map((f) => f.summary[period])
+    const codes = (Object.keys(LABEL) as (keyof typeof LABEL)[]).filter((code) =>
+      parts.some((p) => p.lines.some((l) => l.code === code)),
+    )
+    return summary(
+      period,
+      sum(parts.map((p) => p.paid)),
+      sum(parts.map((p) => p.pending)),
+      codes.map((code) => {
+        const same = parts.flatMap((p) => p.lines.filter((l) => l.code === code))
+        return line(code, sum(same.map((l) => l.count)), sum(same.map((l) => l.amount)))
+      }),
+    )
+  }
+  const [today, week, month] = PERIODS.map(merge)
+  return {
+    summary: { today, week, month },
+    statement: all[0].statement.map(({ ref }, i) => ({
+      earned: sum(all.map((f) => f.statement[i].earned)),
+      paid: sum(all.map((f) => f.statement[i].paid)),
+      // Each outlet was paid under its own number; they share the month's.
+      ref: ref.slice(0, -2),
+    })),
+  }
+}
+
 export function commissionFiguresFor(posCode: string | null): CommissionFigures {
-  return (posCode && BY_POS[posCode]) || RETAILER
+  const seen = outletsSeenBy(posCode).map((pos) => BY_POS[pos])
+  return seen.length === 1 ? seen[0] : combine(seen)
 }
