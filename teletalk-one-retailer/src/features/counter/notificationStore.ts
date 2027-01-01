@@ -60,13 +60,19 @@ async function markRead(ids: string[]): Promise<void> {
   }
 }
 
+/** After something went through: a notice may no longer hold. */
+async function refresh(): Promise<void> {
+  await inFlight
+  if (loaded) await load(true)
+}
+
 /** Sign-out: the feed carries the outlet's own business. */
 function clear(): void {
   loaded = false
   emit([])
 }
 
-export const notificationStore = { subscribe, load, markRead, clear, get: () => items }
+export const notificationStore = { subscribe, load, refresh, markRead, clear, get: () => items }
 
 export function useNotifications(enabled = true): {
   items: NotificationItem[]

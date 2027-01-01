@@ -1,7 +1,7 @@
 import { formatMoney, formatQuantity } from '../../i18n/format'
 import { findAccount } from '../auth/demoAccounts'
 import { CAPABILITIES_BY_ROLE } from '../auth/roles'
-import type { Role } from '../auth/authTypes'
+import type { Bilingual, Role } from '../auth/authTypes'
 import { commissionFiguresFor } from './commissionFigures'
 import type { NotificationItem } from './counterTypes'
 import { duesFor, OUTLET_POS } from './outletRecords'
@@ -23,15 +23,26 @@ const daysAgo = (n: number, hour: number, minute = 0): string => {
   return new Date(Math.min(d.getTime(), Date.now() - 60_000)).toISOString()
 }
 
-type Note = Omit<NotificationItem, 'id' | 'read'> & { read?: boolean }
+/** What is running low, for the notices that say so. */
+export interface StockNotice {
+  /** An outlet's or a rep's own boxes. */
+  sims: { code: string; name: Bilingual; count: number }[]
+  zonal: Bilingual[]
+  central: Bilingual[]
+}
+
+/** `key` names the notice for good: others come and go around it. */
+type Note = Omit<NotificationItem, 'id' | 'read'> & { key: string; read?: boolean }
 
 const note = (
+  key: string,
   at: string,
   severity: NotificationItem['severity'],
   title: [bn: string, en: string],
   body: [bn: string, en: string],
   read?: boolean,
 ): Note => ({
+  key,
   at,
   severity,
   title: { bn: title[0], en: title[1] },
@@ -41,27 +52,30 @@ const note = (
 
 /* ------------------------------- for outlets ------------------------------ */
 
-function outletNotes(posCode: string, apon: number | undefined): Note[] {
+const lowSims = (sims: StockNotice['sims']): Note[] =>
+  sims.map(({ code, name, count }) =>
+    note(
+      `low-${code}`,
+      daysAgo(0, 9, 30),
+      'action',
+      ['সিম স্টক কমে আসছে', 'SIM stock running low'],
+      [
+        `${name.bn} প্যাকেজের স্টক ${formatQuantity(count, 'bn')}টিতে নেমেছে। রিকুইজিশন দিন।`,
+        `${name.en} stock is down to ${formatQuantity(count, 'en')}. Raise a requisition.`,
+      ],
+    ),
+  )
+
+function outletNotes(posCode: string, stock: StockNotice): Note[] {
   const paid = commissionFiguresFor(posCode).summary.week.paid
   const { overdue } = duesFor(posCode)
   return [
-    ...(apon === undefined
-      ? []
-      : [
-          note(
-            daysAgo(0, 9, 30),
-            'action',
-            ['সিম স্টক কমে আসছে', 'SIM stock running low'],
-            [
-              `আপন প্যাকেজের স্টক ${formatQuantity(apon, 'bn')}টিতে নেমেছে। রিকুইজিশন দিন।`,
-              `Apon stock is down to ${formatQuantity(apon, 'en')}. Raise a requisition.`,
-            ],
-          ),
-        ]),
+    ...lowSims(stock.sims),
     ...(overdue === 0
       ? []
       : [
           note(
+            'overdue',
             daysAgo(0, 8),
             'warn',
             ['বকেয়ার তারিখ পেরিয়েছে', 'Payment overdue'],
@@ -72,6 +86,7 @@ function outletNotes(posCode: string, apon: number | undefined): Note[] {
           ),
         ]),
     note(
+      'commission',
       daysAgo(1, 8),
       'info',
       ['কমিশন জমা হয়েছে', 'Commission credited'],
@@ -85,34 +100,45 @@ function outletNotes(posCode: string, apon: number | undefined): Note[] {
 
 /* -------------------------------- for staff ------------------------------- */
 
-const overdueEverywhere = (): Note => {
+const overdueEverywhere = (): Note[] => {
   const overdue = OUTLET_POS.reduce((total, pos) => total + duesFor(pos).overdue, 0)
-  return note(
-    daysAgo(0, 8),
-    'warn',
-    ['আউটলেটের বকেয়া', 'Outlet dues overdue'],
-    [
-      `আউটলেটগুলোর মোট ${formatMoney(overdue, 'bn')} বকেয়ার তারিখ পেরিয়ে গেছে।`,
-      `${formatMoney(overdue, 'en')} of outlet dues is past its payment date.`,
-    ],
-  )
+  if (overdue === 0) return []
+  return [
+    note(
+      'outlets-overdue',
+      daysAgo(0, 8),
+      'warn',
+      ['আউটলেটের বকেয়া', 'Outlet dues overdue'],
+      [
+        `আউটলেটগুলোর মোট ${formatMoney(overdue, 'bn')} বকেয়ার তারিখ পেরিয়ে গেছে।`,
+        `${formatMoney(overdue, 'en')} of outlet dues is past its payment date.`,
+      ],
+    ),
+  ]
 }
 
-/** The stock lines are the ones below reorder level in `liftingMock.ts`. */
-const STAFF: Partial<Record<Role, () => Note[]>> = {
-  sr: () => [
+const routeDues = (): Note[] => {
+  const { total } = duesFor(RETAILER)
+  if (total === 0) return []
+  return [
     note(
+      'route',
       daysAgo(0, 8),
       'action',
       ['আজকের রুট', 'Today’s route'],
       [
-        `সিম ট্রেড কমিউনিকেশনের কাছে ${formatMoney(duesFor(RETAILER).total, 'bn')} বকেয়া আছে।`,
-        `Sim Trade Communication owes ${formatMoney(duesFor(RETAILER).total, 'en')}.`,
+        `সিম ট্রেড কমিউনিকেশনের কাছে ${formatMoney(total, 'bn')} বকেয়া আছে।`,
+        `Sim Trade Communication owes ${formatMoney(total, 'en')}.`,
       ],
     ),
-  ],
+  ]
+}
+
+const STAFF: Partial<Record<Role, (stock: StockNotice) => Note[]>> = {
+  sr: () => routeDues(),
   fieldOfficer: () => [
     note(
+      'deposit-slip',
       daysAgo(1, 16),
       'info',
       ['জমা স্লিপ এসেছে', 'Deposit slip received'],
@@ -122,20 +148,17 @@ const STAFF: Partial<Record<Role, () => Note[]>> = {
       ],
     ),
   ],
-  zonal: () => [
-    note(
-      daysAgo(0, 9),
-      'warn',
+  zonal: (stock) => [
+    ...warehouseLow(
+      'zonal-low',
       ['জোনাল গুদামে স্টক কম', 'Zonal warehouse running low'],
-      [
-        'বর্ণমালা ও আপন রিঅর্ডার সীমার নিচে নেমেছে।',
-        'Bornomala and Apon are below their reorder level.',
-      ],
+      stock.zonal,
     ),
-    overdueEverywhere(),
+    ...overdueEverywhere(),
   ],
   invoiceOfficer: () => [
     note(
+      'deposit-verified',
       daysAgo(1, 11),
       'info',
       ['জমা যাচাই হয়েছে', 'Deposit verified'],
@@ -145,9 +168,10 @@ const STAFF: Partial<Record<Role, () => Note[]>> = {
       ],
     ),
   ],
-  inventoryOfficer: () => [centralStockLow()],
+  inventoryOfficer: (stock) => centralStockLow(stock),
   revenueAssurance: () => [
     note(
+      'invoice',
       daysAgo(1, 16),
       'info',
       ['নতুন ইনভয়েস', 'New invoice'],
@@ -156,12 +180,13 @@ const STAFF: Partial<Record<Role, () => Note[]>> = {
         'ERP-INV-2026-3341 is waiting for your check.',
       ],
     ),
-    overdueEverywhere(),
+    ...overdueEverywhere(),
   ],
-  branchHead: () => [overdueEverywhere()],
-  csim: () => [centralStockLow()],
+  branchHead: () => overdueEverywhere(),
+  csim: (stock) => centralStockLow(stock),
   admin: () => [
     note(
+      'device-offline',
       daysAgo(1, 10),
       'warn',
       ['একটি ডিভাইস অফলাইন', 'A device is offline'],
@@ -170,27 +195,48 @@ const STAFF: Partial<Record<Role, () => Note[]>> = {
         'New Star Mobile’s device has not reported for 28 days.',
       ],
     ),
-    overdueEverywhere(),
+    ...overdueEverywhere(),
   ],
 }
 
-function centralStockLow(): Note {
-  return note(
-    daysAgo(0, 9),
-    'warn',
-    ['কেন্দ্রীয় গুদামে স্টক কম', 'Central warehouse running low'],
-    [
-      'তারুণ্য ও আপন রিঅর্ডার সীমার নিচে নেমেছে।',
-      'Tarunno and Apon are below their reorder level.',
-    ],
+/** "A", "A and B", "A, B and C". */
+const listed = (names: string[], and: string) =>
+  [names.slice(0, -1).join(', '), names.slice(-1)[0]].filter(Boolean).join(and)
+
+/** Names the lines the warehouse page flags, and says nothing when none are. */
+function warehouseLow(key: string, title: [string, string], names: Bilingual[]): Note[] {
+  if (names.length === 0) return []
+  const bn = listed(
+    names.map((n) => n.bn),
+    ' ও ',
   )
+  const en = listed(
+    names.map((n) => n.en),
+    ' and ',
+  )
+  return [
+    note(key, daysAgo(0, 9), 'warn', title, [
+      `${bn} রিঅর্ডার সীমার নিচে নেমেছে।`,
+      names.length === 1
+        ? `${en} is below its reorder level.`
+        : `${en} are below their reorder level.`,
+    ]),
+  ]
 }
 
-function staffNotes(role: Role, waiting: number | undefined): Note[] {
-  const own = STAFF[role]?.() ?? []
+const centralStockLow = (stock: StockNotice): Note[] =>
+  warehouseLow(
+    'central-low',
+    ['কেন্দ্রীয় গুদামে স্টক কম', 'Central warehouse running low'],
+    stock.central,
+  )
+
+function staffNotes(role: Role, waiting: number | undefined, stock: StockNotice): Note[] {
+  const own = STAFF[role]?.(stock) ?? []
   if (waiting === undefined) return own
   return [
     note(
+      'approvals',
       daysAgo(0, 9, 30),
       'action',
       ['অনুমোদন অপেক্ষমাণ', 'Approvals waiting'],
@@ -207,6 +253,7 @@ function staffNotes(role: Role, waiting: number | undefined): Note[] {
 
 const MAINTENANCE = () =>
   note(
+    'maintenance',
     daysAgo(2, 17, 45),
     'warn',
     ['বিভিএস রক্ষণাবেক্ষণ', 'BVS maintenance'],
@@ -218,6 +265,7 @@ const MAINTENANCE = () =>
 
 const CAMPAIGN = () =>
   note(
+    'campaign',
     daysAgo(5, 10),
     'info',
     ['নতুন ক্যাম্পেইন', 'New campaign'],
@@ -228,22 +276,22 @@ const CAMPAIGN = () =>
     true,
   )
 
-/** `apon` is the outlet's own count; an outlet that holds no stock passes none. */
+/** `stock` is what is low now, which `counterMock.ts` counts. */
 export function notificationsFor(
   posCode: string | null,
-  apon: number | undefined,
+  stock: StockNotice,
 ): NotificationItem[] {
   const account = findAccount(posCode ?? RETAILER) ?? findAccount(RETAILER)
   if (!account) return []
   const { posCode: pos, role, session } = account
   const notes = OUTLET_POS.includes(pos)
-    ? outletNotes(pos, apon)
-    : staffNotes(role, session.stats.pendingApprovals)
+    ? outletNotes(pos, stock)
+    : staffNotes(role, session.stats.pendingApprovals, stock)
   return [
     ...notes,
     MAINTENANCE(),
     ...(CAPABILITIES_BY_ROLE[role].includes('campaign.view') ? [CAMPAIGN()] : []),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map((n, i) => ({ ...n, id: `N-${pos}-${i + 1}`, read: n.read ?? false }))
+    .map(({ key, ...n }) => ({ ...n, id: `N-${pos}-${key}`, read: n.read ?? false }))
 }

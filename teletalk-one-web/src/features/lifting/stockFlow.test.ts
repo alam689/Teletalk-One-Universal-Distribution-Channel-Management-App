@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest'
 import type { OutboxEntry } from '../../lib/outbox'
-import { stockCountsFor } from '../counter/counterMock'
+import { getRetailers, handleChannelMutation } from '../channel/channelMock'
+import { stockCountsFor, stockNotice } from '../counter/counterMock'
+import { notificationsFor } from '../counter/notificationFigures'
 import { duesFor } from '../counter/outletRecords'
 import { liveFiguresFor } from '../ops/liveFigures'
 import { walletFor } from '../ops/moneyFigures'
 import { handleOpsMutation } from '../ops/opsMock'
-import { getInventory, handleLiftingMutation, requestsFor } from './liftingMock'
+import { getInventory, getSrRoute, handleLiftingMutation, requestsFor } from './liftingMock'
 
 const DEALER = '30020001'
 const SR = '30010001'
@@ -69,4 +71,84 @@ it('puts what a dealer collects in the dealer’s wallet and off the outlet’s 
   })
   expect(liveFiguresFor(DEALER).balance).toBe(wallet.balance)
   expect(duesFor('20060794').total).toBe(before.owed - 1000)
+})
+
+const promised = async (code: string, scope: 'zonal' | 'central' = 'zonal') =>
+  (await getInventory(scope)).lines.find((l) => l.productCode === code)?.allocated ?? 0
+const at = (stage: string) => requestsFor(DEALER).find((r) => r.stage === stage)!
+
+it('keeps stock back from approval until it is sent', async () => {
+  const before = await promised('TARUNNO')
+  const request = at('recommended')
+  await act(request.id, 'approve', ZONAL, {
+    approvedQuantities: { BORNOMALA: 300, TARUNNO: 150 },
+  })
+  expect(await promised('TARUNNO')).toBe(before + 150)
+  await act(request.id, 'return', '30030001')
+  expect(await promised('TARUNNO')).toBe(before)
+})
+
+it('releases what was promised when it is dispatched, from the warehouse that sent it', async () => {
+  const before = [await promised('APON'), await promised('APON', 'central')]
+  await act(at('assured').id, 'dispatch', '30090001', { challanNumber: 'CHL-2026-0901' })
+  expect([await promised('APON'), await promised('APON', 'central')]).toEqual([
+    before[0],
+    before[1] - 200,
+  ])
+})
+
+it('adds an invoice to the dealer’s dues, not yet late', async () => {
+  const before = duesFor(DEALER)
+  const request = at('depositVerified')
+  await act(request.id, 'invoice', '30050001', { invoiceNumber: 'ERP-INV-2026-3400' })
+  const now = duesFor(DEALER)
+  expect([now.total, now.overdue]).toEqual([before.total + request.value, before.overdue])
+  expect(now.items[0]).toMatchObject({
+    id: 'ERP-INV-2026-3400',
+    amount: request.value,
+    what: { en: 'ERP invoice — Tarunno 600' },
+  })
+})
+
+it('marks a shop visited on the route once the visit is logged', async () => {
+  const stop = async () => (await getSrRoute()).stops.find((s) => s.posCode === '20060801')
+  expect((await stop())?.status).toBe('pending')
+  await handleChannelMutation(
+    entry('/field-visits', { posCode: '20060801', purpose: 'routine', note: '' }),
+  )
+  expect((await stop())?.status).toBe('visited')
+})
+
+it('lists each retailer with the SIMs it holds now', async () => {
+  const held = async (pos: string) =>
+    (await getRetailers()).find((r) => r.posCode === pos)?.simStock
+  expect([await held('20060794'), await held('20060801')]).toEqual([148, 36])
+  signIn(DEALER)
+  for (const toPosCode of ['20060794', '20060801']) {
+    await handleOpsMutation(
+      entry('/stock/movements', {
+        kind: 'transfer',
+        toPosCode,
+        lines: [{ productCode: 'AGNI', quantity: 10 }],
+      }),
+    )
+  }
+  expect([await held('20060794'), await held('20060801')]).toEqual([158, 46])
+}, 10_000)
+
+it('names a warehouse line as low once it is', async () => {
+  const text = () =>
+    notificationsFor(ZONAL, stockNotice(ZONAL))
+      .map((n) => n.body.en)
+      .join()
+  expect(text()).toContain('Bornomala and Apon are below')
+  signIn(ZONAL)
+  await handleOpsMutation(
+    entry('/stock/movements', {
+      kind: 'transfer',
+      toPosCode: DEALER,
+      lines: [{ productCode: 'AGNI', quantity: 20_000 }],
+    }),
+  )
+  expect(text()).toContain('Agni, Bornomala and Apon are below')
 })

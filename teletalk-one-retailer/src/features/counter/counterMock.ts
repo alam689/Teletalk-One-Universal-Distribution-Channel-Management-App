@@ -3,10 +3,12 @@ import { ApiError } from '../../lib/http'
 import { signedInPos } from '../auth/authMock'
 import { findAccount } from '../auth/demoAccounts'
 import { commissionFiguresFor } from './commissionFigures'
+import { customersMatching } from './customerRecords'
 import { campaignFiguresFor, salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
-import { notificationsFor } from './notificationFigures'
+import { notificationsFor, type StockNotice } from './notificationFigures'
 import { duesFor, ledgerFor } from './outletRecords'
 import { movedSince, moveStock, type StockLine } from './stockMoves'
+import { belowReorder, KEEPER, type WarehouseScope } from './warehouseFigures'
 import type {
   Campaign,
   CommissionStatement,
@@ -118,9 +120,13 @@ export function stockCountsFor(posCode: string | null, type: StockType): Map<str
   )
 }
 
+/** SIMs and products together. */
+export const heldBy = (posCode: string | null): Map<string, number> =>
+  new Map([...stockCountsFor(posCode, 'sim'), ...stockCountsFor(posCode, 'product')])
+
 /** Takes goods off a shelf, or refuses if they are not all there. */
 export function takeStock(posCode: string | null, lines: StockLine[], reference: string): void {
-  const held = new Map([...stockCountsFor(posCode, 'sim'), ...stockCountsFor(posCode, 'product')])
+  const held = heldBy(posCode)
   if (lines.some((line) => line.quantity > (held.get(line.productCode) ?? 0))) {
     throw new ApiError('conflict', 409, 'allocationExceedsStock')
   }
@@ -368,33 +374,6 @@ export async function getSales(period: Period): Promise<SalesSummary> {
 
 /* ------------------------------- customer ------------------------------- */
 
-const CUSTOMERS: CustomerRecord[] = [
-  {
-    msisdn: '01512345678',
-    name: { bn: 'মোছাঃ রেহানা পারভীন', en: 'Most. Rehana Parvin' },
-    nid: '1234567890',
-    status: 'active',
-    productName: { bn: 'অগ্নি', en: 'Agni' },
-    activatedOn: daysAgo(0, 12, 40),
-  },
-  {
-    msisdn: '01566778899',
-    name: { bn: 'মোঃ সাইফুল ইসলাম', en: 'Md. Saiful Islam' },
-    nid: '9876543210123',
-    status: 'active',
-    productName: { bn: 'আপন', en: 'Apon' },
-    activatedOn: daysAgo(2, 11, 12),
-  },
-  {
-    msisdn: '01555010101',
-    name: { bn: 'শামীমা আক্তার', en: 'Shamima Akter' },
-    nid: '19911234567890123',
-    status: 'barred',
-    productName: { bn: 'বর্ণমালা', en: 'Bornomala' },
-    activatedOn: daysAgo(430, 10, 0),
-  },
-]
-
 /**
  * Lookup by MSISDN or NID. Deliberately exact-match only: a prefix search over
  * a subscriber base is a data-protection incident waiting to be demonstrated,
@@ -403,7 +382,7 @@ const CUSTOMERS: CustomerRecord[] = [
 export async function searchCustomers(query: string): Promise<CustomerRecord[]> {
   await delay(700)
   if (query.length < 10) throw new ApiError('generic', 400, 'searchTooShort')
-  return CUSTOMERS.filter((c) => c.msisdn === query || c.nid === query)
+  return customersMatching(query)
 }
 
 /* ----------------------------- notifications ---------------------------- */
@@ -411,11 +390,38 @@ export async function searchCustomers(query: string): Promise<CustomerRecord[]> 
 /** Ids carry the account, so one reader's "read" never hides another's. */
 const readIds = new Set<string>()
 
+/** What is running low, as the stock and warehouse pages have it right now. */
+export function stockNotice(posCode: string | null): StockNotice {
+  const names = new Map(
+    [...SIM_BATCHES, ...PRODUCT_BATCHES].map((b) => [b.productCode, b.productName]),
+  )
+  const nameOf = (code: string) => names.get(code) ?? { bn: code, en: code }
+  const warehouse = (scope: WarehouseScope) =>
+    belowReorder(scope, heldBy(KEEPER[scope])).map(nameOf)
+
+  const holdsStock = !posCode || findAccount(posCode)?.session.stats.simStock !== undefined
+  const counts = stockCountsFor(posCode, 'sim')
+  const { lowThreshold } = stockFiguresFor(
+    posCode,
+    'sim',
+    SIM_BATCHES.map((b) => b.count),
+  )
+  // The limit is for all the boxes together, so each box has its share of it.
+  const limit = lowThreshold / SIM_BATCHES.length
+  return {
+    sims: holdsStock
+      ? [...counts]
+          .filter(([, count]) => count < limit)
+          .map(([code, count]) => ({ code, name: nameOf(code), count }))
+      : [],
+    zonal: warehouse('zonal'),
+    central: warehouse('central'),
+  }
+}
+
 function ownNotifications(): NotificationItem[] {
   const pos = signedInPos()
-  const holdsStock = !pos || findAccount(pos)?.session.stats.simStock !== undefined
-  const apon = stockCountsFor(pos, 'sim').get('APON')
-  return notificationsFor(pos, holdsStock ? apon : undefined).map((n) => ({
+  return notificationsFor(pos, stockNotice(pos)).map((n) => ({
     ...n,
     read: n.read || readIds.has(n.id),
   }))

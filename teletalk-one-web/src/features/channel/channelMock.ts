@@ -2,7 +2,9 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { distanceMetres } from '../../lib/geo'
 import { findAccount } from '../auth/demoAccounts'
+import { stockCountsFor } from '../counter/counterMock'
 import { nameOf } from '../counter/outletRecords'
+import { movedSince } from '../counter/stockMoves'
 import type {
   ChannelUser,
   DeviceRecord,
@@ -106,9 +108,21 @@ let retailers: RetailerSummary[] = [
   },
 ]
 
+/** An outlet with an account counts its own SIMs; the rest move from a stated figure. */
+function simsAt(retailer: RetailerSummary): number {
+  const counts = stockCountsFor(retailer.posCode, 'sim')
+  const held = findAccount(retailer.posCode)
+    ? [...counts.values()]
+    : [retailer.simStock, ...[...counts.keys()].map((c) => movedSince(retailer.posCode, c))]
+  return Math.max(
+    0,
+    held.reduce((a, b) => a + b, 0),
+  )
+}
+
 export async function getRetailers(): Promise<RetailerSummary[]> {
   await delay(650)
-  return retailers
+  return retailers.map((r) => ({ ...r, simStock: simsAt(r) }))
 }
 
 let retailerSequence = 840
@@ -356,6 +370,13 @@ let visits: FieldVisit[] = [
     distanceMetres: 108,
   },
 ]
+
+export const latestVisitTo = (posCode: string): string | undefined =>
+  visits
+    .filter((v) => v.posCode === posCode)
+    .map((v) => v.visitedOn)
+    .sort()
+    .pop()
 
 export async function getFieldVisits(): Promise<FieldVisit[]> {
   await delay(600)

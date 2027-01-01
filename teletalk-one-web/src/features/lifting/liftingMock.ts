@@ -2,14 +2,22 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { findAccount } from '../auth/demoAccounts'
-import { stockCountsFor, takeStock } from '../counter/counterMock'
-import { duesFor, nameOf, OUTLET_POS, paidSince } from '../counter/outletRecords'
+import { formatQuantity } from '../../i18n/format'
+import { latestVisitTo } from '../channel/channelMock'
+import { heldBy, takeStock } from '../counter/counterMock'
+import {
+  __resetPromises,
+  KEEPER,
+  levelsOf,
+  promiseStock,
+  type WarehouseScope,
+} from '../counter/warehouseFigures'
+import { duesFor, nameOf, OUTLET_POS, paidSince, recordInvoice } from '../counter/outletRecords'
 import {
   CENTRAL_STORE,
   movesOf,
   moveStock,
   shelfOf,
-  ZONAL_STORE,
 } from '../counter/stockMoves'
 import { forwardTransition, requestValue } from './liftingStates'
 import type {
@@ -371,18 +379,58 @@ interface ActorPayload {
   actorRole: string
 }
 
-/** Goods leave the warehouse with the challan and arrive when the dealer signs. */
-function shift(request: LiftingRequest, { action, actorPosCode }: LiftingActionRequest & ActorPayload) {
-  const goods = request.lines.map((line) => ({
+/** Approved and not yet sent: the warehouse is keeping stock back for these. */
+const PROMISED: LiftingRequest['stage'][] = [
+  'approved',
+  'depositRaised',
+  'depositVerified',
+  'invoiced',
+  'assured',
+]
+
+/** Where a request approved since the app was opened has its stock kept. */
+const keptAt = new Map<string, WarehouseScope>()
+
+const goodsOf = (request: LiftingRequest) =>
+  request.lines.map((line) => ({
     productCode: line.productCode,
     quantity: line.approved ?? line.requested,
   }))
-  const reference = request.challanNumber ?? request.id
-  if (action === 'dispatch') {
-    const central = shelfOf(actorPosCode) === CENTRAL_STORE
-    takeStock(central ? CENTRAL_STORE : ZONAL_STORE, goods, reference)
+
+/** Goods leave the warehouse with the challan and arrive when the dealer signs. */
+function shift(
+  from: LiftingRequest,
+  to: LiftingRequest,
+  { action, actorPosCode }: LiftingActionRequest & ActorPayload,
+) {
+  const goods = goodsOf(to)
+  const reference = to.challanNumber ?? to.id
+  const warehouse: WarehouseScope =
+    action === 'dispatch' && shelfOf(actorPosCode) === CENTRAL_STORE ? 'central' : 'zonal'
+  if (action === 'dispatch') takeStock(KEEPER[warehouse], goods, reference)
+  if (action === 'confirmReceipt') moveStock(to.dealerPosCode, goods, reference)
+  if (action === 'invoice') {
+    const named = (lang: 'bn' | 'en') =>
+      to.lines
+        .map((l) => `${l.productName[lang]} ${formatQuantity(l.approved ?? l.requested, lang)}`)
+        .join(', ')
+    recordInvoice(to.dealerPosCode, {
+      id: to.invoiceNumber ?? to.id,
+      what: { bn: `ইআরপি ইনভয়েস — ${named('bn')}`, en: `ERP invoice — ${named('en')}` },
+      amount: to.value,
+    })
   }
-  if (action === 'confirmReceipt') moveStock(request.dealerPosCode, goods, reference)
+
+  const wasKept = PROMISED.includes(from.stage)
+  if (!wasKept && PROMISED.includes(to.stage)) {
+    keptAt.set(to.id, warehouse)
+    promiseStock(warehouse, goods)
+  } else if (wasKept && !PROMISED.includes(to.stage)) {
+    promiseStock(
+      keptAt.get(to.id) ?? warehouse,
+      goodsOf(from).map((line) => ({ ...line, quantity: -line.quantity })),
+    )
+  }
 }
 
 function apply(body: LiftingActionRequest & ActorPayload): LiftingRequest {
@@ -428,8 +476,8 @@ function apply(body: LiftingActionRequest & ActorPayload): LiftingRequest {
       history: [...current.history, event],
     }
     next.value = requestValue(next)
-    shift(next, body)
   }
+  shift(current, next, body)
 
   requests = requests.map((r) => (r.id === next.id ? next : r))
   return next
@@ -490,45 +538,12 @@ export async function handleLiftingMutation(entry: OutboxEntry): Promise<unknown
 
 /* ------------------------------- inventory ------------------------------- */
 
-/** Whose stock screen counts the same shelves as each warehouse page. */
-const KEEPER: Record<InventoryScope, string> = {
-  central: CENTRAL_STORE,
-  zonal: ZONAL_STORE,
-}
-
-/** What is promised, and the level to reorder at. */
-const LEVELS: Record<InventoryScope, [code: string, allocated: number, reorder: number][]> = {
-  central: [
-    ['AGNI', 120_000, 400_000],
-    ['BORNOMALA', 54_000, 350_000],
-    ['TARUNNO', 60_000, 450_000],
-    ['APON', 20_000, 180_000],
-    ['SCRATCH100', 90_000, 300_000],
-  ],
-  zonal: [
-    ['AGNI', 11_000, 30_000],
-    ['BORNOMALA', 9_000, 35_000],
-    ['TARUNNO', 4_000, 20_000],
-    ['APON', 1_700, 12_000],
-    ['SCRATCH100', 6_000, 20_000],
-  ],
-}
-
 function inventoryLines(scope: InventoryScope): Inventory['lines'] {
-  const onHand = new Map([
-    ...stockCountsFor(KEEPER[scope], 'sim'),
-    ...stockCountsFor(KEEPER[scope], 'product'),
-  ])
-  return LEVELS[scope].map(([code, allocated, reorderLevel]) => {
-    const product = LIFTING_PRODUCTS.find((p) => p.code === code)
-    if (!product) throw new Error(`unknown product ${code}`)
-    return {
-      productCode: code,
-      productName: product.name,
-      onHand: onHand.get(code) ?? 0,
-      allocated,
-      reorderLevel,
-    }
+  const onHand = heldBy(KEEPER[scope])
+  return levelsOf(scope).map((level) => {
+    const product = LIFTING_PRODUCTS.find((p) => p.code === level.productCode)
+    if (!product) throw new Error(`unknown product ${level.productCode}`)
+    return { ...level, productName: product.name, onHand: onHand.get(level.productCode) ?? 0 }
   })
 }
 
@@ -558,12 +573,20 @@ export async function getInventory(scope: InventoryScope): Promise<Inventory> {
 
 /* ---------------------------------- SR ----------------------------------- */
 
+/** A visit logged on the field-visit page counts on the route. */
+function withVisit(stop: SrRoute['stops'][number]): SrRoute['stops'][number] {
+  const visited = latestVisitTo(stop.posCode)
+  if (!visited || (stop.lastVisitedOn && visited <= stop.lastVisitedOn)) return stop
+  const today = new Date(visited).toDateString() === new Date().toDateString()
+  return { ...stop, lastVisitedOn: visited, status: today ? 'visited' : stop.status }
+}
+
 export async function getSrRoute(): Promise<SrRoute> {
   await delay(550)
-  return {
+  const route: SrRoute = {
     srPosCode: '30010001',
     srName: accountOf('30010001').ownerName,
-    date: new Date().toISOString().slice(0, 10),
+    date: new Date().toISOString(),
     stops: [
       {
         posCode: '20060794',
@@ -599,6 +622,7 @@ export async function getSrRoute(): Promise<SrRoute> {
       },
     ],
   }
+  return { ...route, stops: route.stops.map(withVisit) }
 }
 
 let allocationSequence = 40
@@ -629,6 +653,8 @@ function allocate(body: NewSrAllocation): SrAllocation {
 
 /** Test hook — resets module state between cases. */
 export function __resetLiftingMock(): void {
+  keptAt.clear()
+  __resetPromises()
   requests = seedAll()
   settled.clear()
   allocationSequence = 40

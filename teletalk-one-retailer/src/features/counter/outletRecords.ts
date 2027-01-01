@@ -152,10 +152,25 @@ export const collectedBy = (posCode: string): CollectionRecord[] =>
 export const paidSince = (posCode: string): number =>
   collections.filter((c) => c.from === posCode).reduce((total, c) => total + c.amount, 0)
 
+/** Invoices raised since the app was opened. */
+let invoiced: { posCode: string; item: OutstandingItem }[] = []
+
+/** An invoice is payable in two weeks. */
+export function recordInvoice(
+  posCode: string,
+  invoice: Pick<OutstandingItem, 'id' | 'what' | 'amount'>,
+): void {
+  const item = { ...invoice, dueOn: daysAgo(-14, 10), overdueDays: 0 }
+  invoiced = [{ posCode, item }, ...invoiced]
+}
+
 /** What an outlet still owes. A payment settles the oldest due first. */
 function openDues(posCode: string): OutstandingItem[] {
   let left = paidSince(posCode)
-  const stated = DUES[posCode]().items
+  const stated = [
+    ...invoiced.filter((i) => i.posCode === posCode).map((i) => i.item),
+    ...DUES[posCode]().items,
+  ]
   const owing = new Map<string, number>()
   for (const item of [...stated].sort((a, b) => a.dueOn.localeCompare(b.dueOn))) {
     const paid = Math.min(left, item.amount)
@@ -344,6 +359,7 @@ export const paidFromWallet = (row: LedgerEntry): boolean =>
 export function __resetSales(): void {
   sold.clear()
   collections = []
+  invoiced = []
   __resetStockMoves()
 }
 

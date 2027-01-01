@@ -182,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const fresh = ids.some((id) => !known.has(id))
       known = new Set(ids)
       if (!fresh) return
+      void notificationStore.refresh()
       const asked = ++latest
       api
         .restoreSession()

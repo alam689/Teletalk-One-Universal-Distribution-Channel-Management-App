@@ -2,6 +2,7 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { outletsSeenBy } from '../counter/commissionFigures'
+import { __resetCustomers, findCustomer, recordCustomer } from '../counter/customerRecords'
 import { PRODUCT_BATCHES, stockCountsFor, takeStock } from '../counter/counterMock'
 import {
   __resetSales,
@@ -9,6 +10,7 @@ import {
   ledgerFor,
   nameOf,
   recordSale,
+  soldSince,
   tillOf,
 } from '../counter/outletRecords'
 import { balanceOf } from '../ops/moneyFigures'
@@ -169,18 +171,16 @@ export function mnpRequestsFor(posCode: string | null): MnpRequest[] {
     .flatMap((pos) => {
       const waiting = ledgerFor(pos)
         .filter((row) => row.kind === 'portIn' && row.state === 'pending')
-        .map(
-          (row): MnpRequest => ({
-            id: row.id,
-            direction: 'in',
-            msisdn: row.msisdn,
-            operator: DONOR[row.msisdn.slice(0, 3)],
-            raisedOn: row.at,
-            status: 'withOperator',
-            note: row.note,
-            expectedBy: daysAgo(-2),
-          }),
-        )
+        .map((row): MnpRequest => ({
+          id: row.id,
+          direction: 'in',
+          msisdn: row.msisdn,
+          operator: DONOR[row.msisdn.slice(0, 3)],
+          raisedOn: row.at,
+          status: 'withOperator',
+          note: row.note,
+          expectedBy: daysAgo(-2),
+        }))
       const sent = leaving.filter((l) => l.posCode === pos).map((l) => l.request)
       const own = [...sent, ...waiting, ...(pos === RETAILER ? pastRequests() : [])]
       if (outlets.length === 1) return own
@@ -234,6 +234,9 @@ function simInStock(req: TransactionRequest): string {
   return code
 }
 
+const planName = (code: string) =>
+  PRODUCTS.find((p) => p.code === code)?.name ?? { bn: code, en: code }
+
 /** Off the till's own shelf. */
 const takeOne = (productCode: string, transactionId: string) =>
   takeStock(tillOf(signedInPos()), [{ productCode, quantity: 1 }], transactionId)
@@ -265,6 +268,16 @@ async function activate(req: TransactionRequest): Promise<TransactionResult> {
     productCode,
   })
   takeOne(productCode, result.transactionId)
+  if (req.esaf) {
+    recordCustomer({
+      msisdn: result.msisdn,
+      name: req.esaf.name,
+      nid: req.esaf.nid,
+      status: 'active',
+      productName: planName(productCode),
+      activatedOn: result.completedAt,
+    })
+  }
   return result
 }
 
@@ -299,6 +312,10 @@ async function amend(req: TransactionRequest): Promise<TransactionResult> {
     completedAt: new Date().toISOString(),
   }
   if (productCode) takeOne(productCode, result.transactionId)
+  const customer = findCustomer(msisdn)
+  if (req.kind === 'planMigration' && req.productCode && customer) {
+    recordCustomer({ ...customer, productName: planName(req.productCode) })
+  }
   if (req.kind === 'portOut') {
     const request: MnpRequest = {
       id: result.transactionId,
@@ -335,6 +352,13 @@ async function recharge(req: RechargeRequest): Promise<RechargeResult> {
   }
   const transactionId = reference(req.channel === 'productSell' ? 'PRD' : 'RCH')
   // A plan goes onto the number, so only what is on the shelf leaves it.
+  // The first recharge is queued with the activation, before CBS has assigned a
+  // number, so it goes to the SIM that was just activated.
+  const msisdn =
+    req.msisdn ??
+    (req.channel === 'sell'
+      ? soldSince(pos).find((sale) => sale.kind === 'activation')?.msisdn
+      : undefined)
   const item = req.channel === 'scratchCard' ? `SCRATCH${req.amount}` : req.productCode
   if (req.channel === 'scratchCard' || (item && item in SHELF_PRICE)) {
     takeOne(item ?? '', transactionId)
@@ -343,14 +367,14 @@ async function recharge(req: RechargeRequest): Promise<RechargeResult> {
   recordSale(pos, {
     id: transactionId,
     kind: req.channel === 'productSell' ? 'productSell' : 'recharge',
-    msisdn: req.msisdn ?? '',
+    msisdn: msisdn ?? '',
     amount: req.amount,
     at: completedAt,
     state: 'settled',
   })
   return {
     transactionId,
-    msisdn: req.msisdn,
+    msisdn,
     amount: req.amount,
     balanceAfter: balanceOf(pos),
     completedAt,
@@ -389,6 +413,7 @@ export function __resetActivationMock(): void {
   sequence = 1
   settled.clear()
   __resetSales()
+  __resetCustomers()
   leaving = []
   numbers = pool()
 }
@@ -410,8 +435,22 @@ function tierFor(msisdn: string): NumberTier {
 /** A deterministic pool, so a demo shows the same numbers twice running. */
 function pool(): ChoiceNumber[] {
   const tails = [
-    '7777', '1111', '9999', '1234', '5678', '4321', '7860', '3330',
-    '8080', '2020', '5150', '6161', '4747', '9090', '1357', '2468',
+    '7777',
+    '1111',
+    '9999',
+    '1234',
+    '5678',
+    '4321',
+    '7860',
+    '3330',
+    '8080',
+    '2020',
+    '5150',
+    '6161',
+    '4747',
+    '9090',
+    '1357',
+    '2468',
   ]
   return tails.flatMap((tail, index) =>
     ['015', '016'].slice(0, 1).map((prefix) => {

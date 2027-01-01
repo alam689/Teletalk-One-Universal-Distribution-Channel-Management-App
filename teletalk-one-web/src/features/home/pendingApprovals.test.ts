@@ -3,6 +3,7 @@ import { pendingFor } from '../../mocks/pendingFigures'
 import type { OutboxEntry } from '../../lib/outbox'
 import { mnpRequestsFor } from '../activation/activationMock'
 import { DEMO_ACCOUNTS, findAccount } from '../auth/demoAccounts'
+import { stockNotice } from '../counter/counterMock'
 import { notificationsFor } from '../counter/notificationFigures'
 import { duesFor, ledgerFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
 import {
@@ -54,7 +55,7 @@ it('warns of the warehouse lines that really are below reorder level', async () 
       (l) => l.onHand - l.allocated < l.reorderLevel,
     )
     const names = low.map((l) => l.productName.en).join(' and ')
-    const texts = notificationsFor(warehouses[scope], undefined).map((n) => n.body.en)
+    const texts = notificationsFor(warehouses[scope], stockNotice(warehouses[scope])).map((n) => n.body.en)
     expect(texts).toContain(`${names} are below their reorder level.`)
   }
 })

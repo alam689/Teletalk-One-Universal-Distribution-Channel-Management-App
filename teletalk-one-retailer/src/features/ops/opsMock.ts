@@ -4,11 +4,14 @@ import { signedInPos } from '../auth/authMock'
 import { findAccount } from '../auth/demoAccounts'
 import {
   duesFor,
+  ledgerFor,
   nameOf,
   OUTLET_POS,
   recordCollection,
+  soldSince,
 } from '../counter/outletRecords'
 import { getStock, takeStock } from '../counter/counterMock'
+import { customersMatching, findCustomer } from '../counter/customerRecords'
 import { moveStock, shelfOf } from '../counter/stockMoves'
 import {
   COMPLAINT_SEEDS,
@@ -25,6 +28,7 @@ import type {
   Complaint,
   ComplaintCategory,
   CustomerProfile,
+  CustomerSim,
   Movement,
   NewCollection,
   NewComplaint,
@@ -423,49 +427,60 @@ function reconcile(body: NewReconcile, lines: ReconcileLine[]): ReconcileResult 
 
 /* ----------------------------- customer 360 ----------------------------- */
 
+/** The customer the demo opens with; any number not on record shows hers. */
+const DEMO_CUSTOMER = '01512345678'
+/** Her second SIM, and what she recharged before the ledger starts. */
+const OLD_SIM: CustomerSim = {
+  msisdn: '01598877665',
+  status: 'inactive',
+  productName: { bn: 'বর্ণমালা', en: 'Bornomala' },
+  activatedOn: daysAgo(420, 10),
+}
+const EARLIER = { balance: 47.5, recharged: 590 }
+
 export async function getCustomerProfile(msisdn: string): Promise<CustomerProfile> {
   await delay(750)
   if (msisdn.endsWith('00')) throw new ApiError('notFound', 404, 'msisdnNotFound')
+
+  const known = findCustomer(msisdn)
+  const customer = known ?? findCustomer(DEMO_CUSTOMER)
+  if (!customer) throw new ApiError('notFound', 404, 'msisdnNotFound')
+  const hers = !known || msisdn === DEMO_CUSTOMER
+
+  const rows = (pos: string, number: string) =>
+    ledgerFor(pos).filter((row) => row.msisdn === number)
+  const everywhere = (number: string) =>
+    OUTLET_POS.flatMap((pos) => rows(pos, number)).sort((a, b) => b.at.localeCompare(a.at))
+  const transactions = [
+    ...everywhere(msisdn),
+    ...(known ? [] : everywhere(DEMO_CUSTOMER).map((row) => ({ ...row, msisdn }))),
+  ]
+  const recharges = transactions.filter((r) => r.kind === 'recharge' && r.state === 'settled')
+  const total = (amounts: { amount?: number }[]) =>
+    amounts.reduce((sum, { amount }) => sum + (amount ?? 0), 0)
+  // What was already on the record is in the opening balance.
+  const added = OUTLET_POS.flatMap((pos) => soldSince(pos)).filter(
+    (sale) => sale.msisdn === msisdn && sale.kind === 'recharge',
+  )
+
   return {
     msisdn,
-    name: { bn: 'মোছাঃ রেহানা পারভীন', en: 'Most. Rehana Parvin' },
-    nid: '1234567890',
-    balance: 47.5,
-    planName: { bn: 'অগ্নি', en: 'Agni' },
-    lastRechargeOn: daysAgo(0, 12),
-    rechargeLast30Days: 640,
+    name: customer.name,
+    nid: customer.nid,
+    balance: (hers ? EARLIER.balance : 0) + total(added),
+    planName: customer.productName,
+    lastRechargeOn: recharges[0]?.at,
+    rechargeLast30Days: (hers ? EARLIER.recharged : 0) + total(recharges),
     sims: [
-      {
-        msisdn,
-        status: 'active',
-        productName: { bn: 'অগ্নি', en: 'Agni' },
-        activatedOn: daysAgo(0, 12),
-      },
-      {
-        msisdn: '01598877665',
-        status: 'inactive',
-        productName: { bn: 'বর্ণমালা', en: 'Bornomala' },
-        activatedOn: daysAgo(420, 10),
-      },
+      ...customersMatching(customer.nid).map((c) => ({
+        msisdn: known ? c.msisdn : msisdn,
+        status: c.status,
+        productName: c.productName,
+        activatedOn: c.activatedOn,
+      })),
+      ...(hers ? [OLD_SIM] : []),
     ],
-    recentTransactions: [
-      {
-        id: 'RCH20268840',
-        kind: 'recharge',
-        msisdn,
-        amount: 50,
-        at: daysAgo(0, 12),
-        state: 'settled',
-      },
-      {
-        id: 'ACT20268841',
-        kind: 'activation',
-        msisdn,
-        amount: 200,
-        at: daysAgo(0, 12),
-        state: 'settled',
-      },
-    ],
+    recentTransactions: transactions,
   }
 }
 

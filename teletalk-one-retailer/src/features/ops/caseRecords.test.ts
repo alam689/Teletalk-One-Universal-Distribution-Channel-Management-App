@@ -1,5 +1,6 @@
 import { DEMO_ACCOUNTS } from '../auth/demoAccounts'
 import { commissionFiguresFor } from '../counter/commissionFigures'
+import { stockNotice } from '../counter/counterMock'
 import { notificationsFor } from '../counter/notificationFigures'
 import { duesFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
 import { formatMoney } from '../../i18n/format'
@@ -50,17 +51,17 @@ it('keeps every record in order: raised, then answered, never in the future', ()
 })
 
 it('notifies each account with the figures its own screens show', () => {
-  const ids = DEMO_ACCOUNTS.flatMap((a) => notificationsFor(a.posCode, 1).map((n) => n.id))
+  const ids = DEMO_ACCOUNTS.flatMap((a) => notificationsFor(a.posCode, stockNotice(a.posCode)).map((n) => n.id))
   expect(new Set(ids).size).toBe(ids.length)
   for (const pos of OUTLET_POS) {
-    const text = notificationsFor(pos, 12)
+    const text = notificationsFor(pos, stockNotice(pos))
       .map((n) => n.body.en)
       .join('\n')
     expect(text).toContain(formatMoney(commissionFiguresFor(pos).summary.week.paid, 'en'))
     expect(text).toContain(formatMoney(duesFor(pos).overdue, 'en'))
   }
   for (const { posCode, session } of DEMO_ACCOUNTS) {
-    const notes = notificationsFor(posCode, undefined)
+    const notes = notificationsFor(posCode, stockNotice(posCode))
     expect(notes.every((n) => Date.parse(n.at) < Date.now())).toBe(true)
     const waiting = session.stats.pendingApprovals
     if (waiting === undefined || OUTLET_POS.includes(posCode)) continue
