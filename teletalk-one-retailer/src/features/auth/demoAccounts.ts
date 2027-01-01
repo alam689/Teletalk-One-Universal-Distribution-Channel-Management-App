@@ -222,9 +222,22 @@ export function findAccount(posCode: string): DemoAccount | undefined {
   return DEMO_ACCOUNTS.find((a) => a.posCode === posCode)
 }
 
+type LiveStats = (posCode: string) => Partial<Session['stats']>
+
+let liveStats: LiveStats = () => ({})
+
+/**
+ * Where the figures that move while the app is open come from. Handed in by
+ * `mocks/transport.ts`, because the mocks that know them import this file.
+ */
+export function setLiveStats(source: LiveStats): void {
+  liveStats = source
+}
+
 export function sessionFor(account: DemoAccount, deviceTrusted: boolean): Session {
   return {
     ...account.session,
+    stats: { ...account.session.stats, ...liveStats(account.posCode) },
     capabilities: CAPABILITIES_BY_ROLE[account.role],
     deviceTrusted,
   }

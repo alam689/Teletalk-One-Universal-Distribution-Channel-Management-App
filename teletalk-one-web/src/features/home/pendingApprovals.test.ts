@@ -1,35 +1,25 @@
 import { expect, it } from 'vitest'
+import { pendingFor } from '../../mocks/pendingFigures'
 import type { OutboxEntry } from '../../lib/outbox'
-import type { Capability } from '../auth/authTypes'
 import { mnpRequestsFor } from '../activation/activationMock'
 import { DEMO_ACCOUNTS, findAccount } from '../auth/demoAccounts'
-import { CAPABILITIES_BY_ROLE } from '../auth/roles'
 import { notificationsFor } from '../counter/notificationFigures'
 import { duesFor, ledgerFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
-import { DESK_SPECS } from '../lifting/deskSpec'
 import {
   getInventory,
   requestsFor,
   getSrRoute,
   handleLiftingMutation,
 } from '../lifting/liftingMock'
-import { queueFor } from '../lifting/liftingStates'
 import { handleOpsMutation, requisitionsFor } from '../ops/opsMock'
 
 const entry = (path: string, body: unknown) =>
   ({ id: `test-${path}`, path, body }) as OutboxEntry
 
 it('counts on the home screen what is waiting at the account’s own desks', async () => {
-  for (const { posCode, role, session } of DEMO_ACCOUNTS) {
+  for (const { posCode, session } of DEMO_ACCOUNTS) {
     if (session.stats.pendingApprovals === undefined) continue
-    const can = (c: Capability) => CAPABILITIES_BY_ROLE[role].includes(c)
-    const raised = requisitionsFor(posCode).filter(
-      (r) => r.stage === 'raised' && r.outletPosCode !== posCode,
-    ).length
-    const waiting = DESK_SPECS.filter((d) => !d.ownLedger && can(d.capability))
-      .map((d) => queueFor(requestsFor(posCode), d.stage, can, posCode).length)
-      .reduce((a, b) => a + b, can('requisition.approve') ? raised : 0)
-    expect([posCode, session.stats.pendingApprovals]).toEqual([posCode, waiting])
+    expect([posCode, session.stats.pendingApprovals]).toEqual([posCode, pendingFor(posCode)])
   }
 })
 

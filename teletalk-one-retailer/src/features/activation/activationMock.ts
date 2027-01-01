@@ -2,7 +2,7 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { outletsSeenBy } from '../counter/commissionFigures'
-import { ledgerFor, nameOf } from '../counter/outletRecords'
+import { __resetSales, ledgerFor, nameOf, recordSale } from '../counter/outletRecords'
 import { balanceOf } from '../ops/moneyFigures'
 import {
   NID_SIM_LIMIT,
@@ -242,13 +242,24 @@ async function recharge(req: RechargeRequest): Promise<RechargeResult> {
   await delay(800)
   // A scratch card carries no number, so there is nothing to look up.
   if (req.msisdn?.endsWith('00')) throw new ApiError('notFound', 404, 'msisdnNotFound')
-  if (req.amount > 1000) throw new ApiError('forbidden', 403, 'balanceInsufficient')
+  const pos = signedInPos()
+  if (req.amount > 1000 || req.amount > balanceOf(pos)) throw new ApiError('forbidden', 403, 'balanceInsufficient')
+  const transactionId = reference('RCH')
+  const completedAt = new Date().toISOString()
+  recordSale(pos, {
+    id: transactionId,
+    kind: req.channel === 'productSell' ? 'productSell' : 'recharge',
+    msisdn: req.msisdn ?? '',
+    amount: req.amount,
+    at: completedAt,
+    state: 'settled',
+  })
   return {
-    transactionId: reference('RCH'),
+    transactionId,
     msisdn: req.msisdn,
     amount: req.amount,
-    balanceAfter: balanceOf(signedInPos()) - req.amount,
-    completedAt: new Date().toISOString(),
+    balanceAfter: balanceOf(pos),
+    completedAt,
   }
 }
 
@@ -283,6 +294,7 @@ export async function sendMock(entry: OutboxEntry): Promise<unknown> {
 export function __resetActivationMock(): void {
   sequence = 1
   settled.clear()
+  __resetSales()
   numbers = pool()
 }
 

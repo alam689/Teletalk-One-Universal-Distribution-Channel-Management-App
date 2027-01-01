@@ -158,6 +158,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [status])
 
+  /* ---------------- figures follow what was just done ---------------- */
+
+  /**
+   * The balance and the pending count arrive with the session, so a settled
+   * recharge or approval leaves them out of date. Only the server knows the new
+   * figures: another till may have moved them too, so they are read again
+   * rather than worked out here. A failed read keeps the old figures.
+   */
+  useEffect(() => {
+    if (status !== 'authenticated') return
+    let cancelled = false
+    let latest = 0
+    const settledIds = () =>
+      outbox
+        .list()
+        .filter((e) => e.status === 'settled')
+        .map((e) => e.id)
+    let known = new Set(settledIds())
+
+    const unsubscribe = outbox.subscribe(() => {
+      const ids = settledIds()
+      const fresh = ids.some((id) => !known.has(id))
+      known = new Set(ids)
+      if (!fresh) return
+      const asked = ++latest
+      api
+        .restoreSession()
+        .then((result) => {
+          // A slow answer must not overwrite a newer one.
+          if (cancelled || asked !== latest || !result) return
+          const { posCode, stats } = result.session
+          setSession((now) => (now?.posCode === posCode ? { ...now, stats } : now))
+        })
+        .catch((err: unknown) => logger.warn('figures not refreshed', { err }))
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [status])
+
   /* ------------------- 401 anywhere ends the session ------------------- */
 
   useEffect(() => {

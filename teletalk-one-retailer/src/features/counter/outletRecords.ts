@@ -16,7 +16,15 @@ const daysAgo = (n: number, hour = 11, minute = 20): string => {
   const d = new Date()
   d.setDate(d.getDate() - n)
   d.setHours(hour, minute, 0, 0)
+  if (n === 0 && d.getTime() > Date.now()) return earlierToday(hour, minute)
   return d.toISOString()
+}
+
+/** Before a row's hour has come, today's rows keep their order but are past. */
+function earlierToday(hour: number, minute: number): string {
+  const midnight = new Date().setHours(0, 0, 0, 0)
+  const share = (hour * 60 + minute) / (24 * 60)
+  return new Date(midnight + (Date.now() - midnight) * share).toISOString()
 }
 
 /* --------------------------------- dues --------------------------------- */
@@ -275,10 +283,27 @@ const LEDGERS: Record<string, () => LedgerEntry[]> = {
   ],
 }
 
+/** What was sold since the app was opened, newest first, by whose till it is. */
+const sold = new Map<string, LedgerEntry[]>()
+
+/** An admin has no till of its own, so it sells from the retailer's. */
+export const tillOf = (posCode: string | null): string =>
+  posCode && LEDGERS[posCode] ? posCode : '20060794'
+
+export const soldSince = (posCode: string | null): LedgerEntry[] =>
+  sold.get(tillOf(posCode)) ?? []
+
+export function recordSale(posCode: string | null, sale: LedgerEntry): void {
+  sold.set(tillOf(posCode), [sale, ...soldSince(posCode)])
+}
+
+/** Test hook — resets module state between cases. */
+export function __resetSales(): void {
+  sold.clear()
+}
+
 export function ledgerFor(posCode: string | null): LedgerEntry[] {
   const own = LEDGERS[posCode ?? '20060794']?.()
-  if (own) return own
-  return Object.values(LEDGERS)
-    .flatMap((rows) => rows())
-    .sort((a, b) => b.at.localeCompare(a.at))
+  if (own) return [...soldSince(posCode), ...own]
+  return OUTLET_POS.flatMap((pos) => ledgerFor(pos)).sort((a, b) => b.at.localeCompare(a.at))
 }

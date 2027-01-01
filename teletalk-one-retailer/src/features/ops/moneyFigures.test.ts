@@ -1,7 +1,13 @@
 import { DEMO_ACCOUNTS } from '../auth/demoAccounts'
 import { statementLinesFor } from '../counter/counterMock'
-import { duesFor, ledgerFor, OUTLET_POS } from '../counter/outletRecords'
-import { settlementsFor, walletFor } from './moneyFigures'
+import {
+  __resetSales,
+  duesFor,
+  ledgerFor,
+  OUTLET_POS,
+  recordSale,
+} from '../counter/outletRecords'
+import { balanceOf, settlementsFor, walletFor } from './moneyFigures'
 
 it.each(OUTLET_POS)('%s: the wallet holds the home-screen balance and explains it', (pos) => {
   const home = DEMO_ACCOUNTS.find((a) => a.posCode === pos)?.session.stats.balance
@@ -47,4 +53,33 @@ it('shows those who oversee outlets every settlement, named', () => {
   expect(rows).toHaveLength(OUTLET_POS.length * 4)
   expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
   expect(rows[0].period.en).toContain('Sim Trade Communication')
+})
+
+it('takes a sale off its own outlet’s balance, and lists it once', () => {
+  const sale = (id: string, kind: 'recharge' | 'productSell', amount: number) => ({
+    id,
+    kind,
+    msisdn: '01512345678',
+    amount,
+    at: new Date().toISOString(),
+    state: 'settled' as const,
+  })
+  const before = balanceOf('30110001')
+  const retailer = balanceOf('20060794')
+  recordSale('30110001', sale('RCH-A', 'recharge', 100))
+  recordSale('30110001', sale('RCH-B', 'productSell', 250.5))
+
+  const { balance, entries } = walletFor('30110001')
+  expect(balance).toBe(before - 350.5)
+  expect(
+    entries
+      .slice(0, 2)
+      .map((e) => e.amount)
+      .sort(),
+  ).toEqual([-100, -250.5])
+  expect(entries[2].balanceAfter).toBe(before)
+  expect(ledgerFor('30110001').filter((r) => r.id === 'RCH-A')).toHaveLength(1)
+  expect(balanceOf('20060794')).toBe(retailer)
+  __resetSales()
+  expect(balanceOf('30110001')).toBe(before)
 })

@@ -2,7 +2,14 @@ import { findAccount } from '../auth/demoAccounts'
 import { statementLinesFor } from '../counter/counterMock'
 import { commissionFiguresFor } from '../counter/commissionFigures'
 import { salesFiguresFor } from '../counter/outletFigures'
-import { duesFor, ledgerFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
+import {
+  duesFor,
+  ledgerFor,
+  nameOf,
+  OUTLET_POS,
+  soldSince,
+  tillOf,
+} from '../counter/outletRecords'
 import type { Settlement, Wallet, WalletEntry } from './opsTypes'
 
 /**
@@ -31,13 +38,17 @@ const OTHER_MOVES: Record<string, { topUp: number; adjustment: number; serial: n
 
 /** An admin has no wallet of its own, so it is shown the retailer's. */
 export function walletFor(posCode: string | null): Wallet {
-  const pos = posCode && OTHER_MOVES[posCode] ? posCode : RETAILER
+  const pos = tillOf(posCode)
   const { topUp, adjustment, serial } = OTHER_MOVES[pos]
   const { summary, statement } = commissionFiguresFor(pos)
 
+  // A product sold over the counter is paid for from the wallet as well.
+  const fromWallet = new Set(soldSince(pos).map((row) => row.id))
   const moves: Omit<WalletEntry, 'balanceAfter'>[] = [
     ...ledgerFor(pos)
-      .filter((row) => row.kind === 'recharge' && row.state === 'settled')
+      .filter(
+        (row) => row.state === 'settled' && (row.kind === 'recharge' || fromWallet.has(row.id)),
+      )
       .map((row) => ({
         id: `W-${row.id}`,
         at: row.at,
@@ -80,13 +91,11 @@ export function walletFor(posCode: string | null): Wallet {
   return { balance, creditLimit: duesFor(pos).creditLimit, entries }
 }
 
-/** The TeleCharge balance on the account's home screen. */
+/** The home screen's opening TeleCharge balance, less what was sold since. */
 export function balanceOf(posCode: string | null): number {
-  return (
-    findAccount(posCode ?? RETAILER)?.session.stats.balance ??
-    findAccount(RETAILER)?.session.stats.balance ??
-    0
-  )
+  const opening = findAccount(tillOf(posCode))?.session.stats.balance ?? 0
+  const spent = soldSince(posCode).reduce((total, sale) => total + (sale.amount ?? 0), 0)
+  return Math.round((opening - spent) * 100) / 100
 }
 
 /** What a month sold, at a typical price for each SIM and product. */
