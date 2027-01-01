@@ -1,8 +1,15 @@
 import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
-import { nameOf } from '../counter/outletRecords'
-import { getStock } from '../counter/counterMock'
+import { findAccount } from '../auth/demoAccounts'
+import {
+  duesFor,
+  nameOf,
+  OUTLET_POS,
+  recordCollection,
+} from '../counter/outletRecords'
+import { getStock, takeStock } from '../counter/counterMock'
+import { moveStock, shelfOf } from '../counter/stockMoves'
 import {
   COMPLAINT_SEEDS,
   REQUISITION_SEEDS,
@@ -162,6 +169,9 @@ function createRequisition(body: NewRequisition & { actorPosCode: string }): Req
 function actOnRequisition(body: RequisitionAction & { actorPosCode: string }): Requisition {
   const current = requisitions.find((r) => r.id === body.requisitionId)
   if (!current) throw new ApiError('notFound', 404, 'requestNotFound')
+  if (current.stage !== (body.action === 'fulfil' ? 'approved' : 'raised')) {
+    throw new ApiError('conflict', 409, 'conflict')
+  }
 
   const stage =
     body.action === 'approve' ? 'approved' : body.action === 'fulfil' ? 'fulfilled' : 'rejected'
@@ -181,10 +191,22 @@ function actOnRequisition(body: RequisitionAction & { actorPosCode: string }): R
         at: new Date().toISOString(),
         action: body.action,
         actorPosCode: body.actorPosCode,
-        actorName: { bn: 'অনুমোদনকারী', en: 'Approver' },
+        actorName:
+          body.action === 'fulfil'
+            ? nameOf(body.actorPosCode)
+            : { bn: 'অনুমোদনকারী', en: 'Approver' },
         note: body.note,
       },
     ],
+  }
+  // Whoever hands it over supplies it from their own shelf.
+  if (body.action === 'fulfil') {
+    const goods = next.lines.map((line) => ({
+      productCode: line.productCode,
+      quantity: line.approved ?? line.requested,
+    }))
+    takeStock(body.actorPosCode, goods, next.id)
+    moveStock(next.outletPosCode, goods, next.id)
   }
   requisitions = requisitions.map((r) => (r.id === next.id ? next : r))
   return next
@@ -289,16 +311,33 @@ export async function getWallet(): Promise<Wallet> {
   return walletFor(signedInPos())
 }
 
+let collectionSequence = 1
+
 function collect(body: NewCollection): Collection {
   if (body.amount <= 0) throw new ApiError('conflict', 409, 'amountRequired')
   if (body.amount > 100_000) throw new ApiError('forbidden', 403, 'collectionTooLarge')
-  return {
-    id: `COL-2026-${String(Math.floor(body.amount)).slice(0, 4).padStart(4, '0')}`,
+  // More than is owed is a mistyped amount.
+  if (
+    OUTLET_POS.includes(body.fromPosCode) &&
+    body.amount > duesFor(body.fromPosCode).total
+  ) {
+    throw new ApiError('conflict', 409, 'collectionAboveDues')
+  }
+  const collection: Collection = {
+    id: `COL-2026-${String(collectionSequence++).padStart(4, '0')}`,
     fromPosCode: body.fromPosCode,
     amount: body.amount,
     method: body.method,
     collectedOn: new Date().toISOString(),
   }
+  recordCollection({
+    id: collection.id,
+    from: body.fromPosCode,
+    by: viewer(),
+    amount: body.amount,
+    at: collection.collectedOn,
+  })
+  return collection
 }
 
 /* ----------------------------- settlement ------------------------------- */
@@ -339,11 +378,20 @@ function move(body: NewMovement): Movement {
     throw new ApiError('conflict', 409, 'destinationRequired')
   }
   // A transfer to yourself is a typo, and one that would quietly balance.
-  if (body.kind === 'transfer' && body.toPosCode === viewer()) {
+  const to = body.kind === 'transfer' ? body.toPosCode : undefined
+  if (to && shelfOf(to) === shelfOf(viewer())) {
     throw new ApiError('conflict', 409, 'destinationSameOutlet')
   }
+  // Some staff hold no stock, so there is no shelf there to send it to.
+  const receiver = to ? findAccount(to) : undefined
+  if (to && receiver?.session.stats.simStock === undefined && receiver && !OUTLET_POS.includes(to)) {
+    throw new ApiError('notFound', 404, 'outletNotFound')
+  }
+  const id = `MOV-2026-${String(movementSequence++).padStart(4, '0')}`
+  takeStock(viewer(), lines, id)
+  if (to) moveStock(to, lines, id)
   return {
-    id: `MOV-2026-${String(movementSequence++).padStart(4, '0')}`,
+    id,
     kind: body.kind,
     raisedOn: new Date().toISOString(),
     status: 'submitted',
@@ -359,8 +407,15 @@ function reconcile(body: NewReconcile, lines: ReconcileLine[]): ReconcileResult 
     variance[line.productCode] = counted - line.system
   }
   if (Object.keys(variance).length === 0) throw new ApiError('conflict', 409, 'countEmpty')
+  // What was counted is what there is.
+  const id = `RCN-2026-${String(movementSequence++).padStart(4, '0')}`
+  moveStock(
+    viewer(),
+    Object.entries(variance).map(([productCode, quantity]) => ({ productCode, quantity })),
+    id,
+  )
   return {
-    id: `RCN-2026-${String(movementSequence++).padStart(4, '0')}`,
+    id,
     countedOn: new Date().toISOString(),
     variance,
   }
@@ -466,5 +521,6 @@ export function __resetOpsMock(): void {
   requisitions = seedRequisitions()
   complaints = seedComplaints()
   movementSequence = 70
+  collectionSequence = 1
   settled.clear()
 }

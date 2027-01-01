@@ -12,6 +12,7 @@ import { getLiftingProducts } from '../lifting/liftingApi'
 import type { LiftingProduct } from '../lifting/liftingMock'
 import { getRequisitions, queueRequisition, queueRequisitionAction } from './opsApi'
 import type { Requisition, RequisitionStage } from './opsTypes'
+import '../lifting/lifting.css'
 import './ops.css'
 
 const TONE: Record<RequisitionStage, StatusTone> = {
@@ -30,8 +31,7 @@ const TONE: Record<RequisitionStage, StatusTone> = {
  * the outlet and Teletalk here.
  */
 export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' }) {
-  const { t, i18n } = useTranslation()
-  const lang = i18n.language as Lang
+  const { t } = useTranslation()
   // `useAuth`, not `useSession`: this component renders during the boot
   // restore, when there is no session yet, and `useSession` throws there.
   const { can, session } = useAuth()
@@ -51,6 +51,14 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
       ? data.filter((r) => r.outletPosCode === posCode)
       : // Nobody approves their own.
         data.filter((r) => r.stage === 'raised' && r.outletPosCode !== posCode)
+
+  // Approved, and still on the supplier's shelf.
+  const toHandOver =
+    mode === 'approve'
+      ? (requisitions.data ?? []).filter(
+          (r) => r.stage === 'approved' && r.outletPosCode !== posCode,
+        )
+      : []
 
   const open = requisitions.data?.find((r) => r.id === selected) ?? null
 
@@ -91,38 +99,15 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
             empty={<EmptyState icon="list" title={t('lift.emptyTitle')} body={t('req.emptyBody')} />}
           >
             {(data) => (
-              <ul className="queue">
-                {rows(data).map((requisition) => (
-                  <li key={requisition.id}>
-                    <button
-                      type="button"
-                      className={`queue__row${
-                        requisition.id === selected ? ' queue__row--on' : ''
-                      }`}
-                      aria-current={requisition.id === selected ? 'true' : undefined}
-                      onClick={() => setSelected(requisition.id)}
-                    >
-                      <span className="queue__main">
-                        <span className="queue__id identifier">{requisition.id}</span>
-                        <span className="queue__dealer">{requisition.outletName[lang]}</span>
-                        <span className="queue__meta">
-                          {formatDate(requisition.raisedOn, lang)} ·{' '}
-                          {t('req.lineCount', { count: requisition.lines.length })}
-                        </span>
-                      </span>
-                      <span className="queue__right">
-                        <StatusPill
-                          tone={TONE[requisition.stage]}
-                          label={t(`req.stage.${requisition.stage}`)}
-                        />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <RequisitionQueue rows={rows(data)} selected={selected} onSelect={setSelected} />
             )}
           </ResourceView>
         </Panel>
+        {toHandOver.length > 0 && (
+          <Panel title={t('req.toHandOver')}>
+            <RequisitionQueue rows={toHandOver} selected={selected} onSelect={setSelected} />
+          </Panel>
+        )}
         </div>
 
         {open && (
@@ -135,7 +120,10 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
           >
             <RequisitionDetail
               requisition={open}
+              // A fresh form per requisition: one's quantities are not another's.
+              key={open.id}
               canApprove={mode === 'approve' && open.stage === 'raised'}
+              canFulfil={mode === 'approve' && open.stage === 'approved'}
               onDone={() => {
                 setSelected(null)
                 requisitions.reload()
@@ -145,6 +133,50 @@ export default function RequisitionPage({ mode }: { mode: 'raise' | 'approve' })
         )}
       </div>
     </div>
+  )
+}
+
+/* ------------------------------- the list ------------------------------- */
+
+function RequisitionQueue({
+  rows,
+  selected,
+  onSelect,
+}: {
+  rows: Requisition[]
+  selected: string | null
+  onSelect: (id: string) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as Lang
+  return (
+    <ul className="queue">
+      {rows.map((requisition) => (
+        <li key={requisition.id}>
+          <button
+            type="button"
+            className={`queue__row${requisition.id === selected ? ' queue__row--on' : ''}`}
+            aria-current={requisition.id === selected ? 'true' : undefined}
+            onClick={() => onSelect(requisition.id)}
+          >
+            <span className="queue__main">
+              <span className="queue__id identifier">{requisition.id}</span>
+              <span className="queue__dealer">{requisition.outletName[lang]}</span>
+              <span className="queue__meta">
+                {formatDate(requisition.raisedOn, lang)} ·{' '}
+                {t('req.lineCount', { count: requisition.lines.length })}
+              </span>
+            </span>
+            <span className="queue__right">
+              <StatusPill
+                tone={TONE[requisition.stage]}
+                label={t(`req.stage.${requisition.stage}`)}
+              />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -238,10 +270,12 @@ function NewRequisitionForm({ onDone, onCancel }: { onDone: () => void; onCancel
 function RequisitionDetail({
   requisition,
   canApprove,
+  canFulfil,
   onDone,
 }: {
   requisition: Requisition
   canApprove: boolean
+  canFulfil: boolean
   onDone: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -254,7 +288,7 @@ function RequisitionDetail({
   const [error, setError] = useState<string | null>(null)
   const [outboxId, setOutboxId] = useState<string | null>(null)
 
-  const act = (action: 'approve' | 'reject') => {
+  const act = (action: 'approve' | 'fulfil' | 'reject') => {
     if (action === 'reject' && !note.trim()) {
       setError('error.reasonRequired')
       return
@@ -339,7 +373,17 @@ function RequisitionDetail({
       {outboxId ? (
         <OutcomePanel outboxId={outboxId} doneKey="lift.actionDone" onAgain={onDone} />
       ) : (
-        canApprove && (
+        <>
+        {canFulfil && (
+          <div className="form">
+            <p className="wiz__legend">{t('lift.yourAction')}</p>
+            <p className="wiz__note">{t('req.handOverHelp')}</p>
+            <div className="form__actions">
+              <Button onClick={() => act('fulfil')}>{t('req.action.fulfil')}</Button>
+            </div>
+          </div>
+        )}
+        {canApprove && (
           <div className="form">
             <p className="wiz__legend">{t('lift.yourAction')}</p>
             {requisition.lines.map((line) => (
@@ -376,7 +420,8 @@ function RequisitionDetail({
               </Button>
             </div>
           </div>
-        )
+        )}
+        </>
       )}
     </div>
   )

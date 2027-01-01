@@ -489,6 +489,8 @@
       "productSell": "Sale complete",
       "scratchCard": "Card sold"
     },
+    "product": "Product or plan",
+    "chooseProduct": "Choose a product or plan",
     "balanceAfter": "Balance left"
   },
   "statement": {
@@ -740,6 +742,7 @@
     "destinationRequired": "Enter the destination POS code.",
     "destinationSameOutlet": "You cannot transfer stock to your own outlet.",
     "countEmpty": "Count at least one product.",
+    "collectionAboveDues": "That is more than this outlet owes.",
     "collectionTooLarge": "That amount is too large to record here.",
     "outletNameRequired": "Enter the outlet name.",
     "ownerNameRequired": "Enter the proprietor's name.",
@@ -764,7 +767,9 @@
   },
   "req": {
     "ledeRaise": "Raise a product requisition, and see where each one has got to.",
-    "ledeApprove": "Approve requisitions raised by retailers.",
+    "ledeApprove": "Approve and hand over requisitions raised by outlets.",
+    "toHandOver": "Approved — to hand over",
+    "handOverHelp": "The goods leave your stock and are added to the outlet’s.",
     "new": "New requisition",
     "mine": "My requisitions",
     "send": "Send requisition",

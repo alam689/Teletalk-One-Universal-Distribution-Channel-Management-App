@@ -80,11 +80,11 @@ describe('powerload', () => {
 describe('product sale', () => {
   it('takes the price from the plan rather than from a typed amount', async () => {
     await renderSale('productSell')
-    await waitFor(() => expect(screen.getByLabelText('Plan')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByLabelText('Product or plan')).toBeInTheDocument())
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText('Mobile number'), '01512345678')
-    await userEvent.selectOptions(screen.getByLabelText('Plan'), 'APON')
+    await userEvent.selectOptions(screen.getByLabelText('Product or plan'), 'APON')
     await userEvent.click(screen.getByRole('button', { name: 'Sell' }))
 
     expect(await screen.findByText('Sale complete', undefined, { timeout: 5000 })).toBeVisible()

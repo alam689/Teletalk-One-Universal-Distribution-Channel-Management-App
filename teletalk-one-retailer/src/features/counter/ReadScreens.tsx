@@ -98,7 +98,7 @@ export function StockScreen({ route }: { route?: { params?: { id?: StockType } }
                 strong
                 label={t(type === 'sim' ? 'stock.total' : 'stock.totalProduct')}
                 value={formatQuantity(data.total, lang)}
-                hint={t('stock.totalHint')}
+                hint={t('stock.totalHint', { count: data.lowThreshold })}
               />
             </View>
             {data.total <= data.lowThreshold ? (
@@ -123,7 +123,7 @@ export function StockScreen({ route }: { route?: { params?: { id?: StockType } }
                     </Text>
                   </View>
                   <Text variant="caption" tone="muted">
-                    {t('stock.received')} {formatDate(batch.receivedOn, lang)}
+                    {t('stock.received', { date: formatDate(batch.receivedOn, lang) })}
                   </Text>
                   {batch.firstSerial ? (
                     <Text variant="caption" tone="muted" identifier>

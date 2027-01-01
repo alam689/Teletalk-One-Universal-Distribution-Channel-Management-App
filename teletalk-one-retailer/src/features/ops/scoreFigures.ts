@@ -36,7 +36,7 @@ export function performanceFor(posCode: string | null): Performance {
   const { activation, recharge } = targetFiguresFor(posCode)
   const { total, overdue } = duesFor(posCode)
   const outlets = outletsSeenBy(posCode)
-  const onTime = percent(total - overdue, total)
+  const onTime = total === 0 ? 100 : percent(total - overdue, total)
   const scores: PerformanceScore[] = [
     {
       code: 'activation',

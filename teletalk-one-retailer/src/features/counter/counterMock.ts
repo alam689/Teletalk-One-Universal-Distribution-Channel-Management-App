@@ -5,7 +5,8 @@ import { findAccount } from '../auth/demoAccounts'
 import { commissionFiguresFor } from './commissionFigures'
 import { campaignFiguresFor, salesFiguresFor, serialRange, stockFiguresFor, targetFiguresFor } from './outletFigures'
 import { notificationsFor } from './notificationFigures'
-import { duesFor, ledgerFor, OUTLET_POS, simsUsedSince } from './outletRecords'
+import { duesFor, ledgerFor } from './outletRecords'
+import { movedSince, moveStock, type StockLine } from './stockMoves'
 import type {
   Campaign,
   CommissionStatement,
@@ -74,7 +75,7 @@ const SIM_BATCHES: StockBatch[] = [
 ]
 
 /** Non-SIM stock: handsets, routers, scratch cards. No serial ranges. */
-const PRODUCT_BATCHES: StockBatch[] = [
+export const PRODUCT_BATCHES: StockBatch[] = [
   {
     productCode: 'SCRATCH100',
     productName: { bn: 'স্ক্র্যাচকার্ড ১০০', en: 'Scratch card ৳100' },
@@ -109,12 +110,24 @@ export function stockCountsFor(posCode: string | null, type: StockType): Map<str
     type,
     batches.map((b) => b.count),
   )
-  // Only an outlet hands out SIMs; the staff who oversee it keep their own.
-  const pos = posCode ?? '20060794'
-  const used = (code: string) =>
-    type === 'sim' && OUTLET_POS.includes(pos) ? simsUsedSince(pos, code) : 0
   return new Map(
-    batches.map((b, i) => [b.productCode, Math.max(0, counts[i] - used(b.productCode))]),
+    batches.map((b, i) => [
+      b.productCode,
+      Math.max(0, counts[i] + movedSince(posCode, b.productCode)),
+    ]),
+  )
+}
+
+/** Takes goods off a shelf, or refuses if they are not all there. */
+export function takeStock(posCode: string | null, lines: StockLine[], reference: string): void {
+  const held = new Map([...stockCountsFor(posCode, 'sim'), ...stockCountsFor(posCode, 'product')])
+  if (lines.some((line) => line.quantity > (held.get(line.productCode) ?? 0))) {
+    throw new ApiError('conflict', 409, 'allocationExceedsStock')
+  }
+  moveStock(
+    posCode,
+    lines.map((line) => ({ ...line, quantity: -line.quantity })),
+    reference,
   )
 }
 

@@ -1,4 +1,4 @@
-import { checkNid, PRODUCTS, sendMock, __resetActivationMock } from '../activation/activationMock'
+import { checkNid, PRODUCTS, SALE_PRODUCTS, sendMock, __resetActivationMock } from '../activation/activationMock'
 import { EMPTY_FLOW_DATA, type FlowData } from '../activation/activationTypes'
 import {
   validateBiometric,
@@ -109,10 +109,13 @@ it.each(SALE_SPECS)('sale: $id', async (spec) => {
     const amount = Number(patch.amount)
     if (spec.denominations.length > 0) expect(spec.denominations).toContain(amount)
     if (spec.product) {
-      expect(PRODUCTS.find((p) => p.code === patch.productCode)?.price).toBe(amount)
+      expect(SALE_PRODUCTS.find((p) => p.code === patch.productCode)?.price).toBe(amount)
     }
     const msisdn = patch.msisdn || undefined
-    const ok = await accepted(send('/transactions/recharge', { msisdn, amount }))
+    const { channel } = spec
+    const { productCode } = patch
+    const sale = { msisdn, amount, channel, productCode }
+    const ok = await accepted(send('/transactions/recharge', sale))
     expect(ok).toBe(outcome === 'ok')
   }
 })

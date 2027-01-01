@@ -16,7 +16,7 @@ import { useResource } from '../../lib/useResource'
 import { useTheme } from '../../theme/ThemeProvider'
 import { Chooser } from '../activation/FlowScreen'
 import { DemoData } from '../demo/DemoData'
-import { COUNT_DEMO, RETURN_DEMO } from '../demo/demoValues'
+import { countDemo, RETURN_DEMO } from '../demo/demoValues'
 import { Outcome } from '../outbox/Outcome'
 import * as api from './opsApi'
 import type { ReconcileLine, ReconcileResult } from './opsTypes'
@@ -197,6 +197,7 @@ export function StockReconcileScreen() {
           id={sentId}
           doneKey="count.done"
           onAgain={() => {
+            lines.reload()
             setSentId(null)
             setCounts({})
             setNote('')
@@ -238,7 +239,7 @@ export function StockReconcileScreen() {
         {t('count.lede')}
       </Text>
       <DemoData
-        options={COUNT_DEMO}
+        options={countDemo(lines.data ?? [])}
         onPick={(demo) => {
           setError(null)
           setCounts(demo)

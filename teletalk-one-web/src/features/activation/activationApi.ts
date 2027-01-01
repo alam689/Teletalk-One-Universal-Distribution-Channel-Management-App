@@ -35,6 +35,12 @@ export async function listProducts(signal?: AbortSignal): Promise<Product[]> {
   return call<Product[]>(API_ROUTES.catalogueProducts, { signal })
 }
 
+/** What the product-sale screen offers: the shelf's goods as well as the plans. */
+export async function listSaleProducts(signal?: AbortSignal): Promise<Product[]> {
+  if (env.useMockApi) return mock.SALE_PRODUCTS
+  return call<Product[]>(API_ROUTES.catalogueProducts, { signal })
+}
+
 /**
  * EC/NID verification. `dateOfBirth` is a second factor: an NID number on its
  * own must never return a citizen's full record.

@@ -1,5 +1,6 @@
 import type { TransactionKind, FlowData } from '../activation/activationTypes'
 import type { LedgerEntry } from '../counter/counterTypes'
+import type { ReconcileLine } from '../ops/opsTypes'
 import type { StepKind } from '../activation/flowSpec'
 import type { SaleSpec } from '../recharge/saleSpec'
 
@@ -178,9 +179,9 @@ export interface SaleDemo {
 }
 
 export function saleDemo(spec: SaleSpec): DemoOption<SaleDemo>[] {
-  const productCode = spec.product ? 'TARUNNO' : ''
+  const productCode = spec.product ? 'ROUTER4G' : ''
   // A product sells at its own price; anything else at a pack size all share.
-  const amount = spec.product ? '200' : '100'
+  const amount = spec.product ? '2800' : '100'
   const option = (
     labelKey: string,
     msisdn: string,
@@ -195,7 +196,7 @@ export function saleDemo(spec: SaleSpec): DemoOption<SaleDemo>[] {
 
   const options = [option('demo.works', DEMO_MSISDN, amount, 'ok')]
   if (spec.requiresMsisdn) options.push(option('demo.notFound', '01512345600', amount, 'later'))
-  // Fixed prices stop at ৳1,000, so only a free amount can overdraw the float.
+  // Only a free amount can go above what the float allows.
   if (!spec.product && spec.denominations.length === 0) {
     options.push(option('demo.lowBalance', DEMO_MSISDN, '2000', 'later'))
   }
@@ -250,17 +251,19 @@ export const RETURN_DEMO: DemoOption<{ quantities: Quantities; reason: string }>
   },
 ]
 
-/** One count that agrees with the mock's own figures, and one that does not. */
-export const COUNT_DEMO: DemoOption<Quantities>[] = [
+/** One count that agrees with the stock as it stands, and one that does not. */
+export const countDemo = (lines: ReconcileLine[]): DemoOption<Quantities>[] => [
   {
     labelKey: 'demo.countMatches',
     outcome: 'ok',
-    patch: { AGNI: '62', BORNOMALA: '41', TARUNNO: '33', APON: '12', SCRATCH100: '54' },
+    patch: Object.fromEntries(lines.map((l) => [l.productCode, String(l.system)])),
   },
   {
     labelKey: 'demo.countDiffers',
     outcome: 'ok',
-    patch: { AGNI: '60', BORNOMALA: '41', TARUNNO: '35' },
+    patch: Object.fromEntries(
+      lines.slice(0, 3).map((l, i) => [l.productCode, String(Math.max(0, l.system + [-2, 0, 2][i]))]),
+    ),
   },
 ]
 

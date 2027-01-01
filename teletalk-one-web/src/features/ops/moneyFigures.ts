@@ -3,6 +3,7 @@ import { statementLinesFor } from '../counter/counterMock'
 import { commissionFiguresFor, commissionSince } from '../counter/commissionFigures'
 import { salesFiguresFor } from '../counter/outletFigures'
 import {
+  collectedBy,
   duesFor,
   ledgerFor,
   nameOf,
@@ -61,6 +62,13 @@ export function walletFor(posCode: string | null): Wallet {
         amount: -(row.amount ?? 0),
         reference: row.id,
       })),
+    ...collectedBy(pos).map((collection) => ({
+      id: `W-${collection.id}`,
+      at: collection.at,
+      kind: 'collection' as const,
+      amount: collection.amount,
+      reference: collection.id,
+    })),
     {
       id: `W-${serial}-T`,
       at: daysAgo(1, 9),
@@ -96,13 +104,14 @@ export function walletFor(posCode: string | null): Wallet {
   return { balance, creditLimit: duesFor(pos).creditLimit, entries }
 }
 
-/** The home screen's opening TeleCharge balance, less what was sold since. */
+/** The home screen's opening TeleCharge balance, less sales, plus collections. */
 export function balanceOf(posCode: string | null): number {
   const opening = findAccount(tillOf(posCode))?.session.stats.balance ?? 0
   const spent = soldSince(posCode)
     .filter(paidFromWallet)
     .reduce((total, sale) => total + (sale.amount ?? 0), 0)
-  return Math.round((opening - spent) * 100) / 100
+  const taken = collectedBy(tillOf(posCode)).reduce((total, c) => total + c.amount, 0)
+  return Math.round((opening - spent + taken) * 100) / 100
 }
 
 /** What a month sold, at a typical price for each SIM and product. */

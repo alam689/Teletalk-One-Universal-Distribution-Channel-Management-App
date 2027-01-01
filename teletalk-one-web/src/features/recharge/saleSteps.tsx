@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon'
 import { formatIdentifier, formatMoney, type Lang } from '../../i18n/format'
 import { logger } from '../../lib/logger'
 import { outbox } from '../../lib/outbox'
-import { listProducts } from '../activation/activationApi'
+import { listSaleProducts } from '../activation/activationApi'
 import type { Product, RechargeResult } from '../activation/activationTypes'
 import { useOutboxEntry } from '../outbox/useOutbox'
 import type { StepContext } from '../wizard/types'
@@ -22,7 +22,7 @@ function useProducts(enabled: boolean): Product[] {
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    listProducts(controller.signal)
+    listSaleProducts(controller.signal)
       .then(setProducts)
       .catch((err: unknown) => logger.warn('product list unavailable', { err }))
     return () => controller.abort()
@@ -61,8 +61,8 @@ export function DetailsStep({ ctx, spec }: { ctx: StepContext<SaleData>; spec: S
       {spec.product ? (
         <Select
           id="productCode"
-          label={t('flow.plan')}
-          placeholder={t('flow.choosePlan')}
+          label={t('sale.product')}
+          placeholder={t('sale.chooseProduct')}
           value={ctx.data.productCode}
           error={err('productCode')}
           onChange={(e) => {

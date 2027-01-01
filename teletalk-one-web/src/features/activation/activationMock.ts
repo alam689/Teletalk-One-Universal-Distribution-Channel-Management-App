@@ -2,7 +2,7 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { outletsSeenBy } from '../counter/commissionFigures'
-import { stockCountsFor } from '../counter/counterMock'
+import { PRODUCT_BATCHES, stockCountsFor, takeStock } from '../counter/counterMock'
 import {
   __resetSales,
   AWAITING_DONOR,
@@ -44,6 +44,24 @@ export const PRODUCTS: Product[] = [
   { code: 'BORNOMALA', name: { bn: 'বর্ণমালা', en: 'Bornomala' }, price: 150 },
   { code: 'TARUNNO', name: { bn: 'তারুণ্য', en: 'Tarunno' }, price: 200 },
   { code: 'APON', name: { bn: 'আপন', en: 'Apon' }, price: 250 },
+]
+
+/** What each thing on the product shelf sells for. */
+const SHELF_PRICE: Record<string, number> = {
+  SCRATCH100: 100,
+  SCRATCH50: 50,
+  ROUTER4G: 2800,
+  HANDSET: 1500,
+}
+
+/** A product sale: what is on the shelf, then the plans put onto a number. */
+export const SALE_PRODUCTS: Product[] = [
+  ...PRODUCT_BATCHES.map(({ productCode: code, productName: name }) => ({
+    code,
+    name,
+    price: SHELF_PRICE[code],
+  })),
+  ...PRODUCTS,
 ]
 
 const BASE_RECORD: Omit<NidRecord, 'nid'> = {
@@ -163,7 +181,8 @@ export function mnpRequestsFor(posCode: string | null): MnpRequest[] {
             expectedBy: daysAgo(-2),
           }),
         )
-      const own = pos === RETAILER ? [...waiting, ...pastRequests()] : waiting
+      const sent = leaving.filter((l) => l.posCode === pos).map((l) => l.request)
+      const own = [...sent, ...waiting, ...(pos === RETAILER ? pastRequests() : [])]
       if (outlets.length === 1) return own
       const name = nameOf(pos)
       return own.map((request) => ({
@@ -176,6 +195,9 @@ export function mnpRequestsFor(posCode: string | null): MnpRequest[] {
     })
     .sort((a, b) => b.raisedOn.localeCompare(a.raisedOn))
 }
+
+/** Numbers leaving since the app was opened. The ledger has no kind for these. */
+let leaving: { posCode: string; request: MnpRequest }[] = []
 
 export async function getMnpRequests(): Promise<MnpRequest[]> {
   await delay(550)
@@ -204,13 +226,17 @@ function simOf(req: TransactionRequest): string {
   return req.productCode || (PRODUCTS[box] ?? PRODUCTS[0]).code
 }
 
-function takeSim(req: TransactionRequest): string {
+function simInStock(req: TransactionRequest): string {
   const code = simOf(req)
   if (stockCountsFor(tillOf(signedInPos()), 'sim').get(code) === 0) {
     throw new ApiError('notFound', 404, 'simNotInStock')
   }
   return code
 }
+
+/** Off the till's own shelf. */
+const takeOne = (productCode: string, transactionId: string) =>
+  takeStock(tillOf(signedInPos()), [{ productCode, quantity: 1 }], transactionId)
 
 async function activate(req: TransactionRequest): Promise<TransactionResult> {
   await delay(1200)
@@ -222,7 +248,7 @@ async function activate(req: TransactionRequest): Promise<TransactionResult> {
     throw new ApiError('forbidden', 403, 'biometricMismatch')
   }
 
-  const productCode = takeSim(req)
+  const productCode = simInStock(req)
   const result: TransactionResult = {
     transactionId: reference('ACT'),
     msisdn: req.msisdn || assignMsisdn(serial),
@@ -238,6 +264,7 @@ async function activate(req: TransactionRequest): Promise<TransactionResult> {
     state: 'settled',
     productCode,
   })
+  takeOne(productCode, result.transactionId)
   return result
 }
 
@@ -264,15 +291,25 @@ async function amend(req: TransactionRequest): Promise<TransactionResult> {
   const slow = ['portIn', 'portOut', 'ownership'].includes(req.kind)
 
   const productCode =
-    req.kind === 'replacement' || req.kind === 'portIn' ? takeSim(req) : undefined
+    req.kind === 'replacement' || req.kind === 'portIn' ? simInStock(req) : undefined
   const result: TransactionResult = {
     transactionId: reference(PREFIX[req.kind] ?? 'TXN'),
     msisdn,
     status: slow ? 'pendingVerification' : 'active',
     completedAt: new Date().toISOString(),
   }
-  // A number leaving is on the MNP screen; the ledger has no kind for it.
-  if (req.kind !== 'portOut') {
+  if (productCode) takeOne(productCode, result.transactionId)
+  if (req.kind === 'portOut') {
+    const request: MnpRequest = {
+      id: result.transactionId,
+      direction: 'out',
+      msisdn,
+      raisedOn: result.completedAt,
+      status: 'submitted',
+      expectedBy: daysAgo(-3),
+    }
+    leaving = [{ posCode: tillOf(signedInPos()), request }, ...leaving]
+  } else {
     recordSale(signedInPos(), {
       id: result.transactionId,
       kind: req.kind,
@@ -291,8 +328,17 @@ async function recharge(req: RechargeRequest): Promise<RechargeResult> {
   // A scratch card carries no number, so there is nothing to look up.
   if (req.msisdn?.endsWith('00')) throw new ApiError('notFound', 404, 'msisdnNotFound')
   const pos = signedInPos()
-  if (req.amount > 1000 || req.amount > balanceOf(pos)) throw new ApiError('forbidden', 403, 'balanceInsufficient')
-  const transactionId = reference('RCH')
+  // The ceiling is on airtime; a router costs more than that.
+  const ceiling = req.channel === 'productSell' ? Infinity : 1000
+  if (req.amount > ceiling || req.amount > balanceOf(pos)) {
+    throw new ApiError('forbidden', 403, 'balanceInsufficient')
+  }
+  const transactionId = reference(req.channel === 'productSell' ? 'PRD' : 'RCH')
+  // A plan goes onto the number, so only what is on the shelf leaves it.
+  const item = req.channel === 'scratchCard' ? `SCRATCH${req.amount}` : req.productCode
+  if (req.channel === 'scratchCard' || (item && item in SHELF_PRICE)) {
+    takeOne(item ?? '', transactionId)
+  }
   const completedAt = new Date().toISOString()
   recordSale(pos, {
     id: transactionId,
@@ -343,6 +389,7 @@ export function __resetActivationMock(): void {
   sequence = 1
   settled.clear()
   __resetSales()
+  leaving = []
   numbers = pool()
 }
 

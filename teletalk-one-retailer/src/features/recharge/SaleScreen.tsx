@@ -23,7 +23,7 @@ import {
 } from '../../i18n/format'
 import { useResource } from '../../lib/useResource'
 import { useSession } from '../auth/AuthProvider'
-import { listProducts, queueRecharge } from '../activation/activationApi'
+import { listSaleProducts, queueRecharge } from '../activation/activationApi'
 import { msisdnError } from '../activation/esafValidation'
 import { MAX_RECHARGE, MIN_RECHARGE } from '../activation/esafValidation'
 import { OutcomeBanner, RetryButton } from '../outbox/Outcome'
@@ -55,7 +55,7 @@ export function SaleScreen({
   const session = useSession()
 
   const spec = findSaleSpec(route?.params?.id)
-  const products = useResource('products', (signal) => listProducts(signal))
+  const products = useResource('sale-products', (signal) => listSaleProducts(signal))
 
   // The header names the sale, not the route. "Sale" tells a retailer nothing
   // they did not already know; "Flexiload" tells them which of six they are in.
@@ -128,7 +128,7 @@ export function SaleScreen({
           {spec.requiresMsisdn ? (
             <DataRow label={t('flow.msisdn')} value={maskMsisdn(msisdn)} identifier />
           ) : null}
-          {chosen ? <DataRow label={t('flow.plan')} value={chosen.name[lang]} /> : null}
+          {chosen ? <DataRow label={t('sale.product')} value={chosen.name[lang]} /> : null}
           <DataRow label={t('flow.amount')} value={formatMoney(value, lang)} />
           <DataRow label={t('outbox.reference')} value={queuedId} identifier />
         </Card>
@@ -174,7 +174,7 @@ export function SaleScreen({
         {spec.product ? (
           <View style={{ gap: space.s2 }}>
             <Text variant="small" weight="600">
-              {t('flow.plan')}
+              {t('sale.product')}
             </Text>
             <View style={{ gap: space.s2 }}>
               {(products.data ?? []).map((product) => (

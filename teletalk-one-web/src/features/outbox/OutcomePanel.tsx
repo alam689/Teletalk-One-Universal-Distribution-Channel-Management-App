@@ -40,6 +40,12 @@ export function OutcomePanel({
           <Button variant="ghost" onClick={() => outbox.retry(entry.id)}>
             {t('flow.retry')}
           </Button>
+          {/* A refused quantity is refused again; the form has to be reachable. */}
+          {onAgain && (
+            <Button variant="ghost" onClick={onAgain}>
+              {t('ops.again')}
+            </Button>
+          )}
         </div>
       </div>
     )

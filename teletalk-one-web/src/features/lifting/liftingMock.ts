@@ -2,8 +2,15 @@ import { ApiError } from '../../lib/http'
 import type { OutboxEntry } from '../../lib/outbox'
 import { signedInPos } from '../auth/authMock'
 import { findAccount } from '../auth/demoAccounts'
-import { stockCountsFor } from '../counter/counterMock'
-import { duesFor, nameOf, OUTLET_POS } from '../counter/outletRecords'
+import { stockCountsFor, takeStock } from '../counter/counterMock'
+import { duesFor, nameOf, OUTLET_POS, paidSince } from '../counter/outletRecords'
+import {
+  CENTRAL_STORE,
+  movesOf,
+  moveStock,
+  shelfOf,
+  ZONAL_STORE,
+} from '../counter/stockMoves'
 import { forwardTransition, requestValue } from './liftingStates'
 import type {
   Inventory,
@@ -364,6 +371,20 @@ interface ActorPayload {
   actorRole: string
 }
 
+/** Goods leave the warehouse with the challan and arrive when the dealer signs. */
+function shift(request: LiftingRequest, { action, actorPosCode }: LiftingActionRequest & ActorPayload) {
+  const goods = request.lines.map((line) => ({
+    productCode: line.productCode,
+    quantity: line.approved ?? line.requested,
+  }))
+  const reference = request.challanNumber ?? request.id
+  if (action === 'dispatch') {
+    const central = shelfOf(actorPosCode) === CENTRAL_STORE
+    takeStock(central ? CENTRAL_STORE : ZONAL_STORE, goods, reference)
+  }
+  if (action === 'confirmReceipt') moveStock(request.dealerPosCode, goods, reference)
+}
+
 function apply(body: LiftingActionRequest & ActorPayload): LiftingRequest {
   const index = requests.findIndex((r) => r.id === body.requestId)
   if (index === -1) throw new ApiError('notFound', 404, 'requestNotFound')
@@ -407,6 +428,7 @@ function apply(body: LiftingActionRequest & ActorPayload): LiftingRequest {
       history: [...current.history, event],
     }
     next.value = requestValue(next)
+    shift(next, body)
   }
 
   requests = requests.map((r) => (r.id === next.id ? next : r))
@@ -469,7 +491,10 @@ export async function handleLiftingMutation(entry: OutboxEntry): Promise<unknown
 /* ------------------------------- inventory ------------------------------- */
 
 /** Whose stock screen counts the same shelves as each warehouse page. */
-const KEEPER: Record<InventoryScope, string> = { central: '30090001', zonal: '30040001' }
+const KEEPER: Record<InventoryScope, string> = {
+  central: CENTRAL_STORE,
+  zonal: ZONAL_STORE,
+}
 
 /** What is promised, and the level to reorder at. */
 const LEVELS: Record<InventoryScope, [code: string, allocated: number, reorder: number][]> = {
@@ -517,6 +542,11 @@ export async function getInventory(scope: InventoryScope): Promise<Inventory> {
       : { bn: 'ঢাকা জোনাল গুদাম', en: 'Dhaka zonal warehouse' },
     lines: inventoryLines(scope),
     movements: [
+      ...movesOf(KEEPER[scope]).map(({ quantity, ...move }) => ({
+        ...move,
+        quantity: Math.abs(quantity),
+        direction: quantity < 0 ? ('out' as const) : ('in' as const),
+      })),
       { at: daysAgo(0, 10), reference: 'CHL-2026-0881', productCode: 'AGNI', quantity: 1000, direction: 'out' },
       { at: daysAgo(1, 9), reference: 'ERP-INV-2026-3298', productCode: 'APON', quantity: 200, direction: 'out' },
       { at: daysAgo(2, 15), reference: 'GRN-2026-0442', productCode: 'TARUNNO', quantity: 5000, direction: 'in' },
@@ -549,7 +579,7 @@ export async function getSrRoute(): Promise<SrRoute> {
         address: { bn: 'কাজীপাড়া, ঢাকা', en: 'Kazipara, Dhaka' },
         status: 'pending',
         lastVisitedOn: daysAgo(6, 11),
-        outstanding: 4_250,
+        outstanding: Math.max(0, 4_250 - paidSince('20060801')),
       },
       {
         posCode: '20060812',
@@ -565,7 +595,7 @@ export async function getSrRoute(): Promise<SrRoute> {
         address: { bn: 'পল্লবী, ঢাকা', en: 'Pallabi, Dhaka' },
         status: 'skipped',
         lastVisitedOn: daysAgo(14, 12),
-        outstanding: 1_100,
+        outstanding: Math.max(0, 1_100 - paidSince('20060820')),
       },
     ],
   }
@@ -583,12 +613,14 @@ function allocate(body: NewSrAllocation): SrAllocation {
     })
 
   if (lines.length === 0) throw new ApiError('conflict', 409, 'allocationEmpty')
-  // The dealer's own shelf is finite; a demo ceiling stands in for it.
-  const total = lines.reduce((sum, line) => sum + line.quantity, 0)
-  if (total > 2000) throw new ApiError('conflict', 409, 'allocationExceedsStock')
-
+  // A rep recording their own allocation takes it from the dealer they work for.
+  const signedIn = signedInPos()
+  const from = signedIn === null || signedIn === body.srPosCode ? '30020001' : signedIn
+  const id = `ALC-2026-${String(allocationSequence++).padStart(4, '0')}`
+  takeStock(from, lines, id)
+  moveStock(body.srPosCode, lines, id)
   return {
-    id: `ALC-2026-${String(allocationSequence++).padStart(4, '0')}`,
+    id,
     srPosCode: body.srPosCode,
     allocatedOn: new Date().toISOString(),
     lines,

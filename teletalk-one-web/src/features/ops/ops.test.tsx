@@ -34,7 +34,7 @@ describe('requisition', () => {
 
   it('will not approve more than was asked for', async () => {
     await renderAs(CSIM, <RequisitionPage mode="approve" />)
-    const queue = await screen.findByRole('list')
+    const [queue] = await screen.findAllByRole('list')
     await userEvent.click(within(queue).getByRole('button', { name: /RQ-2026-0027/ }))
 
     const field = await screen.findByLabelText('Scratch card ৳100')
@@ -43,6 +43,16 @@ describe('requisition', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
 
     expect(await screen.findByText(/cannot approve more than was asked for/i)).toBeInTheDocument()
+  }, 20_000)
+
+  it('hands an approved requisition over, and then it is off the desk', async () => {
+    await renderAs(DEALER, <RequisitionPage mode="approve" />)
+    await userEvent.click(await screen.findByRole('button', { name: /RQ-2026-0025/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fulfil' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Do another' }, { timeout: 5000 }),
+    )
+    await waitFor(() => expect(screen.queryByText('RQ-2026-0025')).not.toBeInTheDocument())
   }, 20_000)
 
   it('refuses the approver desk to the outlet that raised it', async () => {

@@ -1,5 +1,6 @@
 import { DEMO_ACCOUNTS } from '../auth/demoAccounts'
 import type { LedgerEntry, Outstanding, OutstandingItem } from './counterTypes'
+import { __resetStockMoves } from './stockMoves'
 
 /**
  * Mock dues and transactions, per outlet.
@@ -129,22 +130,58 @@ export const nameOf = (posCode: string) =>
 
 const sum = (items: OutstandingItem[]) => items.reduce((total, i) => total + i.amount, 0)
 
+/** Money taken from an outlet since the app was opened, newest first. */
+export interface CollectionRecord {
+  id: string
+  from: string
+  /** Who took it. */
+  by: string
+  amount: number
+  at: string
+}
+
+let collections: CollectionRecord[] = []
+
+export function recordCollection(collection: CollectionRecord): void {
+  collections = [collection, ...collections]
+}
+
+export const collectedBy = (posCode: string): CollectionRecord[] =>
+  collections.filter((c) => c.by === posCode)
+
+export const paidSince = (posCode: string): number =>
+  collections.filter((c) => c.from === posCode).reduce((total, c) => total + c.amount, 0)
+
+/** What an outlet still owes. A payment settles the oldest due first. */
+function openDues(posCode: string): OutstandingItem[] {
+  let left = paidSince(posCode)
+  const stated = DUES[posCode]().items
+  const owing = new Map<string, number>()
+  for (const item of [...stated].sort((a, b) => a.dueOn.localeCompare(b.dueOn))) {
+    const paid = Math.min(left, item.amount)
+    left -= paid
+    owing.set(item.id, item.amount - paid)
+  }
+  return stated
+    .map((item) => ({ ...item, amount: owing.get(item.id) ?? item.amount }))
+    .filter((item) => item.amount > 0)
+}
+
 /** With nobody signed in, the retailer's. */
 export function duesFor(posCode: string | null): Outstanding {
-  const own = DUES[posCode ?? '20060794']?.()
-  const items =
-    own?.items ??
-    Object.entries(DUES)
-      .flatMap(([pos, dues]) =>
-        dues().items.map((item) => ({
+  const pos = posCode ?? '20060794'
+  const own = DUES[pos]?.()
+  const items = own
+    ? openDues(pos)
+    : OUTLET_POS.flatMap((pos) =>
+        openDues(pos).map((item) => ({
           ...item,
           what: {
             bn: `${nameOf(pos).bn} · ${item.what.bn}`,
             en: `${nameOf(pos).en} · ${item.what.en}`,
           },
         })),
-      )
-      .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+      ).sort((a, b) => a.dueOn.localeCompare(b.dueOn))
   return {
     total: sum(items),
     overdue: sum(items.filter((i) => i.overdueDays > 0)),
@@ -303,17 +340,11 @@ export function recordSale(posCode: string | null, sale: Sale): void {
 export const paidFromWallet = (row: LedgerEntry): boolean =>
   row.kind === 'recharge' || row.kind === 'productSell'
 
-/** Each of these hands the customer a SIM off the shelf. */
-const USES_SIM: LedgerEntry['kind'][] = ['activation', 'replacement', 'portIn']
-
-export const simsUsedSince = (posCode: string, productCode: string): number =>
-  soldSince(posCode).filter(
-    (sale) => USES_SIM.includes(sale.kind) && sale.productCode === productCode,
-  ).length
-
 /** Test hook — resets module state between cases. */
 export function __resetSales(): void {
   sold.clear()
+  collections = []
+  __resetStockMoves()
 }
 
 export function ledgerFor(posCode: string | null): LedgerEntry[] {

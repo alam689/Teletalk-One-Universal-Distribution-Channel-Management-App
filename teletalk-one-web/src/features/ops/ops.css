@@ -29,3 +29,10 @@
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
+
+/* Two queues can share the column: waiting for approval, and for handing over. */
+.split__list {
+  display: grid;
+  gap: var(--s-4, 16px);
+  align-content: start;
+}

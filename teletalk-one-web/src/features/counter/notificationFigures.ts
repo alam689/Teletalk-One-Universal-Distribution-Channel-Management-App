@@ -58,15 +58,19 @@ function outletNotes(posCode: string, apon: number | undefined): Note[] {
             ],
           ),
         ]),
-    note(
-      daysAgo(0, 8),
-      'warn',
-      ['বকেয়ার তারিখ পেরিয়েছে', 'Payment overdue'],
-      [
-        `আপনার ${formatMoney(overdue, 'bn')} বকেয়া পরিশোধের তারিখ পেরিয়ে গেছে।`,
-        `${formatMoney(overdue, 'en')} of your dues is past its payment date.`,
-      ],
-    ),
+    ...(overdue === 0
+      ? []
+      : [
+          note(
+            daysAgo(0, 8),
+            'warn',
+            ['বকেয়ার তারিখ পেরিয়েছে', 'Payment overdue'],
+            [
+              `আপনার ${formatMoney(overdue, 'bn')} বকেয়া পরিশোধের তারিখ পেরিয়ে গেছে।`,
+              `${formatMoney(overdue, 'en')} of your dues is past its payment date.`,
+            ],
+          ),
+        ]),
     note(
       daysAgo(1, 8),
       'info',
