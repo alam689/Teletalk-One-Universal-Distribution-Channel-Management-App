@@ -41,7 +41,8 @@ const DRAFTS: Draft[] = [
     ],
     enlistedOn: '2019-11-04',
     tier: 'gold',
-    stats: { balance: 11731.04, commissionToday: 11.22, simStock: 148 },
+    // Today's total in counterMock.ts, which itemises it.
+    stats: { balance: 11731.04, commissionToday: 412.5, simStock: 148 },
   },
   {
     posCode: '30010001',

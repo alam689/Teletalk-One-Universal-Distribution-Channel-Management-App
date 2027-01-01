@@ -26,6 +26,7 @@ import { useSession } from '../auth/AuthProvider'
 import { listProducts, queueRecharge } from '../activation/activationApi'
 import { msisdnError } from '../activation/esafValidation'
 import { MAX_RECHARGE, MIN_RECHARGE } from '../activation/esafValidation'
+import { OutcomeBanner, RetryButton } from '../outbox/Outcome'
 import { DemoData } from '../demo/DemoData'
 import { saleDemo } from '../demo/demoValues'
 import { findSaleSpec } from './saleSpec'
@@ -119,10 +120,9 @@ export function SaleScreen({
   if (queuedId) {
     return (
       <Screen>
-        {/* Queued, never "done". Nothing here has reached the server, and the
-            one thing a retailer must not do is hand over the change on the
-            strength of a screen that lied about it. */}
-        <Banner tone="brand" icon="cloud" text={t('flow.queuedBody')} />
+        {/* Follows the queue. "Done" too early hands over change for a recharge
+            that never landed; "waiting" after it landed gets it sold twice. */}
+        <OutcomeBanner id={queuedId} doneText={t(`sale.done.${spec.id}`)} />
         <Card>
           <SectionHead title={t(`item.${spec.id}`)} />
           {spec.requiresMsisdn ? (
@@ -132,6 +132,7 @@ export function SaleScreen({
           <DataRow label={t('flow.amount')} value={formatMoney(value, lang)} />
           <DataRow label={t('outbox.reference')} value={queuedId} identifier />
         </Card>
+        <RetryButton id={queuedId} />
         <Button label={t('wizard.startAnother')} icon="plus" onPress={startAnother} />
         <Button label={t('wizard.finish')} variant="secondary" onPress={navigation.goBack} />
       </Screen>

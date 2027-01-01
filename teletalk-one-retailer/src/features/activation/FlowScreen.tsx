@@ -23,6 +23,7 @@ import {
 import { useResource } from '../../lib/useResource'
 import { errorKey } from '../../lib/http'
 import { useSession } from '../auth/AuthProvider'
+import { OutcomeBanner, RetryButton } from '../outbox/Outcome'
 import { DemoData } from '../demo/DemoData'
 import { ScanSimButton } from '../scan/SimScanner'
 import { flowDemo } from '../demo/demoValues'
@@ -804,27 +805,34 @@ function ReviewStep({ ctx, spec }: { ctx: Ctx; spec: FlowSpec }) {
 }
 
 /**
- * Queued, not done.
+ * Queued until the server says otherwise.
  *
- * Nothing on this screen has reached the server. The wording, the icon and the
- * tone all say so, because the one failure this queue exists to prevent is a
- * retailer handing over a SIM on the strength of a screen that lied.
+ * The transaction and the first recharge are separate queue entries and can end
+ * differently, so each shows its own state. Neither is called done before it is
+ * confirmed: a retailer must not hand over a SIM on the strength of a screen
+ * that lied.
  */
-function DoneStep({ ctx, spec }: { ctx: Ctx; spec: FlowSpec }) {
+export function DoneStep({ ctx, spec }: { ctx: Ctx; spec: FlowSpec }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Lang
   const { data } = ctx
+  const rechargeAmount = formatMoney(Number(toLatinDigits(data.rechargeAmount)), lang)
   return (
     <>
-      <Banner tone="brand" icon="cloud" text={t('flow.queuedBody')} />
+      <OutcomeBanner id={data.outboxId} doneText={t(`flow.done.${spec.kind}`)} />
+      <RetryButton id={data.outboxId} />
       <DataRow label={t('flow.transaction')} value={t(`flow.kind.${spec.kind}`)} />
       {data.msisdn ? <DataRow label={t('flow.msisdn')} value={data.msisdn} identifier /> : null}
       <DataRow label={t('outbox.reference')} value={data.outboxId} identifier />
       {data.rechargeOutboxId ? (
-        <DataRow
-          label={t('flow.firstRecharge')}
-          value={formatMoney(Number(toLatinDigits(data.rechargeAmount)), lang)}
-        />
+        <>
+          <DataRow label={t('flow.firstRecharge')} value={rechargeAmount} />
+          <OutcomeBanner
+            id={data.rechargeOutboxId}
+            doneText={t('flow.rechargeDone', { amount: rechargeAmount })}
+          />
+          <RetryButton id={data.rechargeOutboxId} />
+        </>
       ) : null}
     </>
   )

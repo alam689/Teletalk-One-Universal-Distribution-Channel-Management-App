@@ -38,6 +38,7 @@ export default function HomePage() {
   return (
     <div className="home">
       <ServiceArtDefs />
+      <h1 className="visually-hidden">{t('nav.home')}</h1>
       <section className="home__stats" aria-label={t('home.summary')}>
         {balance !== undefined && (
           <article className="stat stat--primary">
