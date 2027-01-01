@@ -25,6 +25,15 @@ let failedAttempts = 0
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** Who the mock server sees calling. The real one reads this from the token. */
+export function signedInPos(): string | null {
+  try {
+    return sessionStorage.getItem(SESSION_POS)
+  } catch {
+    return null // Storage blocked: the mock falls back to the retailer.
+  }
+}
+
 export async function lookupPos(posCode: string): Promise<IdentityResult> {
   await delay(500)
   if (posCode === INACTIVE_POS) throw new ApiError('forbidden', 403, 'posInactive')

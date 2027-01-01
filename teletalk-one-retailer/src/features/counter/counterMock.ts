@@ -1,5 +1,7 @@
 import { toBengaliDigits } from '../../i18n/format'
 import { ApiError } from '../../lib/http'
+import { signedInPos } from '../auth/authMock'
+import { commissionFiguresFor } from './commissionFigures'
 import type {
   Campaign,
   CommissionStatement,
@@ -117,81 +119,9 @@ export async function getStock(type: StockType): Promise<Stock> {
 
 /* ----------------------------- commission ------------------------------- */
 
-const COMMISSION_BY_PERIOD: Record<Period, CommissionSummary> = {
-  today: {
-    period: 'today',
-    total: 412.5,
-    paid: 262.5,
-    pending: 150,
-    lines: [
-      {
-        code: 'activation',
-        label: { bn: 'সিম অ্যাক্টিভেশন', en: 'SIM activation' },
-        count: 5,
-        amount: 250,
-      },
-      { code: 'recharge', label: { bn: 'রিচার্জ', en: 'Recharge' }, count: 25, amount: 112.5 },
-      {
-        code: 'productSell',
-        label: { bn: 'প্রোডাক্ট বিক্রয়', en: 'Product sales' },
-        count: 2,
-        amount: 50,
-      },
-    ],
-  },
-  week: {
-    period: 'week',
-    total: 2870,
-    paid: 2470,
-    pending: 400,
-    lines: [
-      {
-        code: 'activation',
-        label: { bn: 'সিম অ্যাক্টিভেশন', en: 'SIM activation' },
-        count: 34,
-        amount: 1700,
-      },
-      { code: 'recharge', label: { bn: 'রিচার্জ', en: 'Recharge' }, count: 186, amount: 837 },
-      {
-        code: 'productSell',
-        label: { bn: 'প্রোডাক্ট বিক্রয়', en: 'Product sales' },
-        count: 13,
-        amount: 333,
-      },
-    ],
-  },
-  month: {
-    period: 'month',
-    total: 11240,
-    paid: 9840,
-    pending: 1400,
-    lines: [
-      {
-        code: 'activation',
-        label: { bn: 'সিম অ্যাক্টিভেশন', en: 'SIM activation' },
-        count: 132,
-        amount: 6600,
-      },
-      { code: 'recharge', label: { bn: 'রিচার্জ', en: 'Recharge' }, count: 742, amount: 3339 },
-      {
-        code: 'productSell',
-        label: { bn: 'প্রোডাক্ট বিক্রয়', en: 'Product sales' },
-        count: 51,
-        amount: 1051,
-      },
-      {
-        code: 'target',
-        label: { bn: 'টার্গেট বোনাস', en: 'Target bonus' },
-        count: 1,
-        amount: 250,
-      },
-    ],
-  },
-}
-
 export async function getCommission(period: Period): Promise<CommissionSummary> {
   await delay(550)
-  return COMMISSION_BY_PERIOD[period]
+  return commissionFiguresFor(signedInPos()).summary[period]
 }
 
 const MONTHS = [
@@ -225,12 +155,7 @@ function monthLabel(offset: number): { period: string; label: { bn: string; en: 
 
 export async function getCommissionStatement(): Promise<CommissionStatement> {
   await delay(600)
-  const rows = [
-    { earned: 11_240, paid: 9_840, ref: 'STL-2026-0812' },
-    { earned: 12_980, paid: 12_980, ref: 'STL-2026-0714' },
-    { earned: 10_450, paid: 10_450, ref: 'STL-2026-0613' },
-    { earned: 9_870, paid: 9_870, ref: 'STL-2026-0515' },
-  ]
+  const rows = commissionFiguresFor(signedInPos()).statement
   const lines: StatementLine[] = rows.map((row, index) => {
     const { period, label } = monthLabel(index)
     const settled = row.earned === row.paid
@@ -513,7 +438,7 @@ export async function getSales(period: Period): Promise<SalesSummary> {
     activations,
     recharges: activations * 6,
     rechargeAmount,
-    commission: COMMISSION_BY_PERIOD[period].total,
+    commission: commissionFiguresFor(signedInPos()).summary[period].total,
     target: period === 'month' ? 150 : undefined,
     points,
   }
