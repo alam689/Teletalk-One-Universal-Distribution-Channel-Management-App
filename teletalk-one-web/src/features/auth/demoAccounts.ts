@@ -90,7 +90,7 @@ const DRAFTS: Draft[] = [
     msisdn: '8801715330022',
     address: ['ব্লক সি, মিরপুর-১১, ঢাকা-১২১৬', 'Block C, Mirpur-11, Dhaka-1216'],
     enlistedOn: '2022-09-08',
-    stats: { balance: 15980.2, simStock: 940 },
+    stats: { balance: 15980.2, commissionToday: 1286.25, simStock: 940 },
   },
   {
     posCode: '30030001',

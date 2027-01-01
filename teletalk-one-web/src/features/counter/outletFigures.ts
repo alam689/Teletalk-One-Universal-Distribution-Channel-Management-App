@@ -94,6 +94,7 @@ const RETAILER_TARGET = { activation: 150, recharge: 120_000, productSell: 40 }
 const TARGET_BY_POS: Record<string, typeof RETAILER_TARGET> = {
   '30020001': { activation: 1800, recharge: 1_300_000, productSell: 250 },
   '30110001': { activation: 200, recharge: 250_000, productSell: 25 },
+  '30120001': { activation: 480, recharge: 350_000, productSell: 50 },
 }
 
 export function targetFiguresFor(

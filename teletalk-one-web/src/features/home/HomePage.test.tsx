@@ -8,7 +8,7 @@ import { formatMoney } from '../../i18n/format'
 import { getCommission, getSales } from '../counter/counterApi'
 import HomePage from './HomePage'
 
-it.each(['20060794', '30020001', '30110001'])(
+it.each(['20060794', '30020001', '30110001', '30120001'])(
   '%s: one main heading, and the commission page’s figure',
   async (pos) => {
     await applyLang('en')

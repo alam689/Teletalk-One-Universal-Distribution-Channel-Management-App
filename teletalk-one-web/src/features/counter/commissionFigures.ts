@@ -3,7 +3,7 @@ import type { CommissionSummary, Period } from './counterTypes'
 /**
  * Mock commission, per demo account.
  *
- * Three accounts show "commission today" on their home screen, and that figure
+ * Some accounts show "commission today" on their home screen, and that figure
  * has to be the one the commission screen itemises. So the amounts are keyed by
  * POS code, and `commissionFigures.test.ts` checks they agree with
  * `demoAccounts.ts` and add up. Every other role reads the retailer's.
@@ -125,9 +125,37 @@ const ONLINE_DEALER: CommissionFigures = {
   ],
 }
 
+const SUB_DEALER: CommissionFigures = {
+  summary: {
+    today: summary('today', 836.25, 450, [
+      line('activation', 16, 800),
+      line('recharge', 86, 386.25),
+      line('productSell', 2, 100),
+    ]),
+    week: summary('week', 7813.5, 1200, [
+      line('activation', 110, 5500),
+      line('recharge', 603, 2713.5),
+      line('productSell', 16, 800),
+    ]),
+    month: summary('month', 32_460, 4000, [
+      line('activation', 438, 21_900),
+      line('recharge', 2480, 11_160),
+      line('productSell', 56, 2800),
+      line('target', 1, 600),
+    ]),
+  },
+  statement: [
+    { earned: 36_460, paid: 32_460, ref: 'STL-2026-0828' },
+    { earned: 38_920, paid: 38_920, ref: 'STL-2026-0729' },
+    { earned: 35_180, paid: 35_180, ref: 'STL-2026-0630' },
+    { earned: 33_640, paid: 33_640, ref: 'STL-2026-0531' },
+  ],
+}
+
 const BY_POS: Record<string, CommissionFigures> = {
   '30020001': DEALER,
   '30110001': ONLINE_DEALER,
+  '30120001': SUB_DEALER,
 }
 
 export function commissionFiguresFor(posCode: string | null): CommissionFigures {
